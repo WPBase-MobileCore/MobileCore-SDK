@@ -1,0 +1,75 @@
+namespace MegaApp.Sdk.Uwp
+{
+    public sealed class OAuthSdkOptions
+    {
+        public string AuthorizationEndpoint { get; set; }
+
+        public string TokenEndpoint { get; set; }
+
+        public string RevokeEndpoint { get; set; }
+
+        public string UserInfoEndpoint { get; set; }
+
+        public string ClientId { get; set; }
+
+        public string RedirectUri { get; set; }
+    }
+
+    public sealed class OAuthAuthorizationRequest
+    {
+        public OAuthAuthorizationRequest(string authorizationUri, string state, string codeVerifier)
+        {
+            AuthorizationUri = authorizationUri;
+            State = state;
+            CodeVerifier = codeVerifier;
+        }
+
+        public string AuthorizationUri { get; private set; }
+
+        public string State { get; private set; }
+
+        public string CodeVerifier { get; private set; }
+    }
+
+    public sealed class OAuthTokenSet
+    {
+        public OAuthTokenSet(
+            string accessToken,
+            string tokenType,
+            int expiresIn,
+            string refreshToken,
+            string scope,
+            string consentId)
+        {
+            AccessToken = accessToken;
+            TokenType = tokenType;
+            ExpiresIn = expiresIn;
+            RefreshToken = refreshToken;
+            Scope = scope;
+            ConsentId = consentId;
+        }
+
+        public string AccessToken { get; private set; }
+
+        public string TokenType { get; private set; }
+
+        public int ExpiresIn { get; private set; }
+
+        public string RefreshToken { get; private set; }
+
+        public string Scope { get; private set; }
+
+        public string ConsentId { get; private set; }
+    }
+
+    public sealed class OAuthUserInfo
+    {
+        public string Subject { get; set; }
+
+        public string AppId { get; set; }
+
+        public string ConsentId { get; set; }
+
+        public string Scope { get; set; }
+    }
+}
