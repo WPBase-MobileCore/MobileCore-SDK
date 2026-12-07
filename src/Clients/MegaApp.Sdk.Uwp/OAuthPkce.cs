@@ -100,6 +100,20 @@ namespace MegaApp.Sdk.Uwp
             return OAuthCallbackResult.Succeed(code);
         }
 
+        public static bool IsMatchingRedirect(Uri callback, string expectedRedirectUri)
+        {
+            if (callback == null ||
+                !Uri.TryCreate(expectedRedirectUri, UriKind.Absolute, out var expected))
+            {
+                return false;
+            }
+
+            return string.Equals(callback.Scheme, expected.Scheme, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(callback.Host, expected.Host, StringComparison.OrdinalIgnoreCase) &&
+                callback.Port == expected.Port &&
+                string.Equals(callback.AbsolutePath, expected.AbsolutePath, StringComparison.Ordinal);
+        }
+
         public static string BuildAuthorizationUri(
             string authorizationEndpoint,
             string clientId,

@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using Windows.Web.Http;
 
 namespace MegaApp.Sdk.Uwp
@@ -22,7 +23,9 @@ namespace MegaApp.Sdk.Uwp
                 var body = await response.Content.ReadAsStringAsync();
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new OAuthClientException("oauth_http_error", body);
+                    throw new OAuthClientException(
+                        "oauth_http_error:" + (int)response.StatusCode + ":" + ReadErrorCode(body),
+                        "The OAuth endpoint rejected the request.");
                 }
 
                 return body;
@@ -57,6 +60,20 @@ namespace MegaApp.Sdk.Uwp
         public void Dispose()
         {
             _client.Dispose();
+        }
+
+        private static string ReadErrorCode(string body)
+        {
+            try
+            {
+                var json = JObject.Parse(body);
+                var code = json["code"]?.ToString() ?? json["error"]?.ToString();
+                return string.IsNullOrEmpty(code) ? "unknown" : code;
+            }
+            catch
+            {
+                return "unknown";
+            }
         }
     }
 }

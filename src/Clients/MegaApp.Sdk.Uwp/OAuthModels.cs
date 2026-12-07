@@ -1,3 +1,5 @@
+using System;
+
 namespace MegaApp.Sdk.Uwp
 {
     public sealed class OAuthSdkOptions
@@ -39,7 +41,8 @@ namespace MegaApp.Sdk.Uwp
             int expiresIn,
             string refreshToken,
             string scope,
-            string consentId)
+            string consentId,
+            DateTimeOffset? expiresAtUtc = null)
         {
             AccessToken = accessToken;
             TokenType = tokenType;
@@ -47,6 +50,7 @@ namespace MegaApp.Sdk.Uwp
             RefreshToken = refreshToken;
             Scope = scope;
             ConsentId = consentId;
+            ExpiresAtUtc = expiresAtUtc ?? DateTimeOffset.UtcNow.AddSeconds(expiresIn);
         }
 
         public string AccessToken { get; private set; }
@@ -60,6 +64,8 @@ namespace MegaApp.Sdk.Uwp
         public string Scope { get; private set; }
 
         public string ConsentId { get; private set; }
+
+        public DateTimeOffset ExpiresAtUtc { get; private set; }
     }
 
     public sealed class OAuthUserInfo
