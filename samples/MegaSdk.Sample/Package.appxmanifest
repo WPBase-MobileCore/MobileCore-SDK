@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:mp="http://schemas.microsoft.com/appx/manifest/mobile/windows10"
+         IgnorableNamespaces="uap uap3 mp">
+  <Identity Name="MegaSdk.Sample" Publisher="CN=MegaSdkSample" Version="1.0.0.0" />
+  <Properties>
+    <DisplayName>Mega SDK Sample</DisplayName>
+    <PublisherDisplayName>Mega Ecosystem</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.15063.0" MaxVersionTested="10.0.16299.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="zh-CN" />
+  </Resources>
+  <mp:PhoneIdentity PhoneProductId="B4B5C5D6-7E8F-4A1B-9C2D-3E4F5A6B7C8D" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="MegaSdk.Sample.App">
+      <uap:VisualElements DisplayName="Mega SDK Sample" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" Description="Minimal Mega SDK sample" BackgroundColor="#0067C0">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="megasdk-sample">
+            <uap:DisplayName>Mega SDK Sample deep link</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="MegaApp.ShareTarget" Id="MegaSdkSample" PublicFolder="Shared" DisplayName="Mega SDK Sample">
+            <uap3:Properties>
+              <MegaFormat>MegaApp.ShareEnvelope</MegaFormat>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

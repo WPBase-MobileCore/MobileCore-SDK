@@ -1,25 +1,30 @@
 using System;
-using System.Net.Http;
-using System.Net.WebSockets;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Windows.Foundation;
 using Windows.Networking.Sockets;
 using Windows.Storage.Streams;
 
 namespace MegaApp.Sdk.Uwp
 {
+    /// <summary>
+    /// Activity realtime v2 client. Snapshots replace local state, deltas merge
+    /// with sequence deduplication, and reconnects carry streamId/since so the
+    /// server can replay missed changes.
+    /// </summary>
     public sealed class ActivityRealtimeClient : IDisposable
     {
         private readonly ActivityRealtimeOptions _options;
         private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
+        private readonly ActivityFeedState _feed = new ActivityFeedState();
         private MessageWebSocket _socket;
         private CancellationTokenSource _cts;
         private Task _runTask;
         private TaskCompletionSource<bool> _closed;
         private int _state;
+        private int _authRevoked;
 
         public ActivityRealtimeClient(ActivityRealtimeOptions options)
         {
@@ -30,13 +35,27 @@ namespace MegaApp.Sdk.Uwp
 
             ValidateOptions(options);
             _options = options;
+            if (!string.IsNullOrEmpty(options.StreamId))
+            {
+                _feed.SetStream(options.StreamId);
+            }
+
+            if (options.Since.HasValue)
+            {
+                _feed.SetSequence(options.Since.Value);
+            }
         }
 
         public event EventHandler<ActivitySnapshotEventArgs> SnapshotReceived;
+        public event EventHandler<ActivityDeltaEventArgs> DeltaReceived;
+        public event EventHandler<ActivityFeedChange> FeedChanged;
+        public event EventHandler<ActivityUpToDateEventArgs> UpToDateReceived;
         public event EventHandler<ActivityRealtimeErrorEventArgs> ErrorReceived;
         public event EventHandler<ActivityRealtimeStateEventArgs> StateChanged;
 
         public ActivityRealtimeState State => (ActivityRealtimeState)Volatile.Read(ref _state);
+
+        public ActivityFeedState Feed => _feed;
 
         public Task StartAsync()
         {
@@ -45,6 +64,7 @@ namespace MegaApp.Sdk.Uwp
                 return _runTask;
             }
 
+            Interlocked.Exchange(ref _authRevoked, 0);
             _cts = new CancellationTokenSource();
             _runTask = RunAsync(_cts.Token);
             return _runTask;
@@ -79,7 +99,7 @@ namespace MegaApp.Sdk.Uwp
         private async Task RunAsync(CancellationToken cancellationToken)
         {
             var backoff = Math.Max(100, _options.InitialBackoffMilliseconds);
-            while (!cancellationToken.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _authRevoked) == 0)
             {
                 try
                 {
@@ -91,12 +111,12 @@ namespace MegaApp.Sdk.Uwp
                 {
                     break;
                 }
-                catch (Exception exception) when (exception is System.Net.WebSockets.WebSocketException || exception is System.Net.Http.HttpRequestException)
+                catch (Exception exception)
                 {
                     ErrorReceived?.Invoke(this, new ActivityRealtimeErrorEventArgs("ACTIVITY_WS_CONNECT_FAILED", exception.Message));
                 }
 
-                if (cancellationToken.IsCancellationRequested)
+                if (cancellationToken.IsCancellationRequested || Volatile.Read(ref _authRevoked) != 0)
                 {
                     break;
                 }
@@ -119,6 +139,14 @@ namespace MegaApp.Sdk.Uwp
 
         private async Task ConnectOnceAsync(CancellationToken cancellationToken)
         {
+            var token = _options.AccessTokenProvider != null
+                ? await _options.AccessTokenProvider()
+                : _options.AccessToken;
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                throw new InvalidOperationException("No access token is available for Activity realtime.");
+            }
+
             var socket = new MessageWebSocket();
             _socket = socket;
             _closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -126,7 +154,7 @@ namespace MegaApp.Sdk.Uwp
             {
                 socket.MessageReceived += OnMessageReceived;
                 socket.Closed += OnClosed;
-                socket.SetRequestHeader("Authorization", "Bearer " + _options.AccessToken);
+                socket.SetRequestHeader("Authorization", "Bearer " + token);
                 await socket.ConnectAsync(new Uri(_options.ServerUri)).AsTask(cancellationToken);
                 SetState(ActivityRealtimeState.Connected);
                 await SendAsync(new
@@ -134,7 +162,12 @@ namespace MegaApp.Sdk.Uwp
                     v = 2,
                     type = "hello",
                     requestId = Guid.NewGuid().ToString("N"),
-                    payload = new { deviceId = _options.DeviceId }
+                    payload = new
+                    {
+                        deviceId = _options.DeviceId,
+                        streamId = _feed.StreamId,
+                        since = _feed.LastSequence > 0 ? (long?)_feed.LastSequence : null
+                    }
                 });
 
                 using (cancellationToken.Register(() => _closed.TrySetResult(true)))
@@ -168,9 +201,56 @@ namespace MegaApp.Sdk.Uwp
                     }
 
                     var type = frame.Value<string>("type");
-                    if (type == "snapshot")
+                    var payload = frame["payload"] as JObject;
+                    if (type == "hello_ack")
                     {
-                        SnapshotReceived?.Invoke(this, new ActivitySnapshotEventArgs(frame["payload"] as JObject));
+                        var streamId = payload?.Value<string>("streamId");
+                        if (!string.IsNullOrEmpty(streamId))
+                        {
+                            _feed.SetStream(streamId);
+                        }
+
+                        var sequence = payload?.Value<long?>("sequence");
+                        if (sequence.HasValue)
+                        {
+                            _feed.SetSequence(sequence.Value);
+                        }
+                    }
+                    else if (type == "snapshot")
+                    {
+                        if (payload != null)
+                        {
+                            _feed.ApplySnapshot(payload);
+                            SnapshotReceived?.Invoke(this, new ActivitySnapshotEventArgs(payload));
+                            UpToDateReceived?.Invoke(this, new ActivityUpToDateEventArgs(_feed.LastSequence));
+                        }
+                    }
+                    else if (type == "delta")
+                    {
+                        if (payload != null)
+                        {
+                            List<ActivityFeedChange> applied;
+                            _feed.ApplyDelta(payload, out applied);
+                            var sequence = payload.Value<long?>("seq") ?? _feed.LastSequence;
+                            var replayed = payload.Value<bool?>("replayed") ?? false;
+                            DeltaReceived?.Invoke(this, new ActivityDeltaEventArgs(sequence, applied, replayed));
+                            if (FeedChanged != null)
+                            {
+                                foreach (var change in applied)
+                                {
+                                    FeedChanged(this, change);
+                                }
+                            }
+                        }
+                    }
+                    else if (type == "up_to_date")
+                    {
+                        var sequence = payload?.Value<long?>("seq");
+                        if (sequence.HasValue)
+                        {
+                            _feed.SetSequence(sequence.Value);
+                            UpToDateReceived?.Invoke(this, new ActivityUpToDateEventArgs(sequence.Value));
+                        }
                     }
                     else if (type == "ping")
                     {
@@ -184,7 +264,6 @@ namespace MegaApp.Sdk.Uwp
                     }
                     else if (type == "error")
                     {
-                        var payload = frame["payload"] as JObject;
                         ErrorReceived?.Invoke(this, new ActivityRealtimeErrorEventArgs(
                             payload?.Value<string>("code") ?? "ACTIVITY_ERROR",
                             payload?.Value<string>("message") ?? "Activity realtime error."));
@@ -199,6 +278,15 @@ namespace MegaApp.Sdk.Uwp
 
         private void OnClosed(IWebSocket sender, WebSocketClosedEventArgs args)
         {
+            if (args.Reason == "ACTIVITY_AUTH_REVOKED" ||
+                args.Reason == "ACTIVITY_SERVER_SHUTDOWN")
+            {
+                Interlocked.Exchange(ref _authRevoked, 1);
+                ErrorReceived?.Invoke(this, new ActivityRealtimeErrorEventArgs(
+                    args.Reason,
+                    "The realtime connection is no longer authorized."));
+            }
+
             _closed?.TrySetResult(true);
         }
 
@@ -244,6 +332,7 @@ namespace MegaApp.Sdk.Uwp
             catch (Exception)
             {
             }
+
             socket.Dispose();
         }
 
@@ -256,11 +345,15 @@ namespace MegaApp.Sdk.Uwp
         private static void ValidateOptions(ActivityRealtimeOptions options)
         {
             if (string.IsNullOrWhiteSpace(options.ServerUri) ||
-                string.IsNullOrWhiteSpace(options.AccessToken) ||
                 (!options.ServerUri.StartsWith("ws://", StringComparison.Ordinal) &&
                  !options.ServerUri.StartsWith("wss://", StringComparison.Ordinal)))
             {
-                throw new ArgumentException("Activity realtime options are incomplete or use an invalid URI scheme.");
+                throw new ArgumentException("Activity realtime requires an explicit ws:// (development) or wss:// endpoint.");
+            }
+
+            if (options.AccessTokenProvider == null && string.IsNullOrWhiteSpace(options.AccessToken))
+            {
+                throw new ArgumentException("Activity realtime requires an access token or token provider.");
             }
         }
 

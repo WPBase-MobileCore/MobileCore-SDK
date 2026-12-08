@@ -56,5 +56,17 @@ namespace MegaApp.Sdk.Uwp
                 return false;
             }
         }
+
+        public string ToJson()
+        {
+            return new JObject
+            {
+                ["schema_version"] = SchemaVersion,
+                ["share_ref"] = ShareRef,
+                ["source_app_id"] = SourceAppId,
+                ["fallback_title"] = FallbackTitle,
+                ["fallback_url"] = FallbackUrl
+            }.ToString(Newtonsoft.Json.Formatting.None);
+        }
     }
 }
