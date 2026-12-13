@@ -73,7 +73,6 @@ namespace MegaApp.Sdk.Uwp
         public async Task StopAsync()
         {
             _cts?.Cancel();
-            CloseSocket();
             if (_runTask != null)
             {
                 await _runTask;
@@ -147,6 +146,7 @@ namespace MegaApp.Sdk.Uwp
                 throw new InvalidOperationException("No access token is available for Activity realtime.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var socket = new MessageWebSocket();
             _socket = socket;
             _closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -177,7 +177,10 @@ namespace MegaApp.Sdk.Uwp
             }
             finally
             {
-                CloseSocket();
+                // Only the connection loop owns the WinRT socket. Cancellation
+                // wakes the waiter above, including when Stop and Dispose race.
+                _socket = null;
+                socket.Dispose();
             }
         }
 
@@ -185,7 +188,7 @@ namespace MegaApp.Sdk.Uwp
         {
             try
             {
-                if (args.MessageType != SocketMessageType.Utf8)
+                if (sender != _socket || args.MessageType != SocketMessageType.Utf8)
                 {
                     return;
                 }
@@ -278,6 +281,7 @@ namespace MegaApp.Sdk.Uwp
 
         private void OnClosed(IWebSocket sender, WebSocketClosedEventArgs args)
         {
+            if (sender != _socket) return;
             if (args.Reason == "ACTIVITY_AUTH_REVOKED" ||
                 args.Reason == "ACTIVITY_SERVER_SHUTDOWN")
             {
@@ -292,7 +296,8 @@ namespace MegaApp.Sdk.Uwp
 
         private async Task SendAsync(object frame)
         {
-            if (_socket == null)
+            var socket = _socket;
+            if (socket == null)
             {
                 return;
             }
@@ -301,39 +306,26 @@ namespace MegaApp.Sdk.Uwp
             await _sendLock.WaitAsync();
             try
             {
-                using (var writer = new DataWriter(_socket.OutputStream))
+                if (socket != _socket) return;
+                using (var writer = new DataWriter(socket.OutputStream))
                 {
-                    writer.WriteString(json);
-                    await writer.StoreAsync();
-                    await writer.FlushAsync();
+                    try
+                    {
+                        writer.WriteString(json);
+                        await writer.StoreAsync();
+                        await writer.FlushAsync();
+                    }
+                    finally
+                    {
+                        // Disposing a writer must not close the shared socket stream.
+                        writer.DetachStream();
+                    }
                 }
             }
             finally
             {
                 _sendLock.Release();
             }
-        }
-
-        private void CloseSocket()
-        {
-            var socket = _socket;
-            _socket = null;
-            if (socket == null)
-            {
-                return;
-            }
-
-            socket.MessageReceived -= OnMessageReceived;
-            socket.Closed -= OnClosed;
-            try
-            {
-                socket.Close(1000, "client-stop");
-            }
-            catch (Exception)
-            {
-            }
-
-            socket.Dispose();
         }
 
         private void SetState(ActivityRealtimeState state)
@@ -360,8 +352,8 @@ namespace MegaApp.Sdk.Uwp
         public void Dispose()
         {
             _cts?.Cancel();
-            CloseSocket();
-            _sendLock.Dispose();
+            // A write can still release the semaphore after cancellation.
+            // No wait handle is allocated for this async-only semaphore.
         }
     }
 }

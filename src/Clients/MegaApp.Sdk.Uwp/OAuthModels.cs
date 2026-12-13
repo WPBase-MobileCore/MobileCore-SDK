@@ -72,8 +72,10 @@ namespace MegaApp.Sdk.Uwp
     {
         public string Subject { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("app_id")]
         public string AppId { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("consent_id")]
         public string ConsentId { get; set; }
 
         public string Scope { get; set; }
