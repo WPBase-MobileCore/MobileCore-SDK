@@ -8,10 +8,11 @@ using Newtonsoft.Json.Linq;
 namespace MegaApp.Sdk.Uwp
 {
     /// <summary>
-    /// Public Mega SDK facade. Apps define their own triggers and call these
-    /// methods after the user grants the corresponding consent.
+    /// Public MobileCore SDK facade. Apps define their own triggers and call these
+    /// methods after the user grants the corresponding consent. The MegaClient name
+    /// remains as a binary-compatible alias for existing developers.
     /// </summary>
-    public sealed class MegaClient : IDisposable
+    public class MegaClient : IDisposable
     {
         private readonly MegaClientOptions _options;
         private readonly IMegaApiTransport _transport;
@@ -34,6 +35,7 @@ namespace MegaApp.Sdk.Uwp
             _options = options;
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _apiBase = options.GetApiBase();
+            Account = new AccountCenter(browser, new Uri(_apiBase).IsLoopback ? null : _apiBase);
             OAuth = new OAuthClient(
                 new OAuthSdkOptions
                 {
@@ -53,6 +55,8 @@ namespace MegaApp.Sdk.Uwp
                 options.ActivityQueueCapacity);
         }
 
+        public AccountCenter Account { get; private set; }
+
         public OAuthClient OAuth { get; private set; }
 
         public ActivityUploadQueue Queue { get; private set; }
@@ -63,7 +67,26 @@ namespace MegaApp.Sdk.Uwp
         public Task<OAuthTokenSet> CompleteSignInAsync(Uri callback) =>
             OAuth.CompleteAuthorizationAsync(callback);
 
-        public Task SignOutAsync() => OAuth.RevokeAsync();
+        public async Task SignOutAsync()
+        {
+            try { await OAuth.RevokeAsync(); }
+            finally { await Queue.ClearAsync(CancellationToken.None); }
+        }
+
+        /// <summary>Creates an explicit, account-scoped preference client. Recreate it after signing in again.</summary>
+        public async Task<SyncClient> CreateSyncClientAsync(string deviceName, ISyncStateStore store,
+            IEnumerable<string> allowedSettings, bool enableLibrary = false)
+        {
+            var account = await GetUserInfoAsync();
+            return new SyncClient(account.Subject, _options.ClientId, deviceName, async (method, path, body, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var active = await GetUserInfoAsync();
+                if (active.Subject != account.Subject || active.ConsentId != account.ConsentId)
+                    throw new OAuthClientException("account_changed", "The sync account has changed.");
+                return await SendRawAsync(method, path, body, ct);
+            }, store, allowedSettings, enableLibrary);
+        }
 
         public Task<OAuthUserInfo> GetUserInfoAsync() => OAuth.GetUserInfoAsync();
 
@@ -254,6 +277,7 @@ namespace MegaApp.Sdk.Uwp
                 null,
                 cancellationToken);
 
+#if WINDOWS_UWP
         public ActivityRealtimeClient CreateActivityRealtimeClient()
         {
             return new ActivityRealtimeClient(new ActivityRealtimeOptions
@@ -264,6 +288,8 @@ namespace MegaApp.Sdk.Uwp
             });
         }
 
+#endif
+
         /// <summary>Sends one already-serialized API operation with automatic refresh.</summary>
         public async Task<string> SendRawAsync(
             string method,
@@ -271,11 +297,15 @@ namespace MegaApp.Sdk.Uwp
             string body,
             CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(path) || path[0] != '/' || path.StartsWith("//", StringComparison.Ordinal) ||
+                path.IndexOf('\\') >= 0 || path.IndexOf('#') >= 0 || path.IndexOf('\r') >= 0 || path.IndexOf('\n') >= 0)
+                throw new ArgumentException("Use a relative platform API path.", nameof(path));
             var token = await OAuth.GetValidAccessTokenAsync();
             var response = await _transport.SendAsync(method, _apiBase + path, token, body, cancellationToken);
             if (response.StatusCode == 401)
             {
-                token = await OAuth.GetValidAccessTokenAsync(forceRefresh: true);
+                token = await OAuth.RetryUnauthorizedAsync(token);
                 response = await _transport.SendAsync(method, _apiBase + path, token, body, cancellationToken);
             }
 
@@ -316,7 +346,7 @@ namespace MegaApp.Sdk.Uwp
                     ? default(T)
                     : JsonConvert.DeserializeObject<T>(response);
             }
-            catch (Exception exception) when (queueIfOffline && IsOffline(exception))
+            catch (Exception exception) when (queueIfOffline && !cancellationToken.IsCancellationRequested && IsOffline(exception))
             {
                 await Queue.EnqueueAsync(method, path, json, operationId, cancellationToken);
                 return default(T);
@@ -326,12 +356,15 @@ namespace MegaApp.Sdk.Uwp
         private static bool IsOffline(Exception exception) =>
             exception is System.Net.Http.HttpRequestException ||
             exception is System.Net.WebException ||
-            exception is TaskCanceledException;
+            exception is TaskCanceledException ||
+            (exception is MegaApiException api && api.IsTransient) ||
+            ((uint)exception.HResult & 0xffff0000u) == 0x80070000u &&
+            ((exception.HResult & 0xffff) == 12007 || (exception.HResult & 0xffff) == 12029 || (exception.HResult & 0xffff) == 12002);
 
         private static void ThrowApiException(MegaApiResponse response)
         {
             var code = "HTTP_" + response.StatusCode;
-            var message = "The Mega API rejected the request.";
+            var message = "The MobileCore API rejected the request.";
             try
             {
                 var json = JObject.Parse(response.Body);

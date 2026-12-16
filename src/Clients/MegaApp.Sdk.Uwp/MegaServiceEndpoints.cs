@@ -3,7 +3,7 @@ using System;
 namespace MegaApp.Sdk.Uwp
 {
     /// <summary>
-    /// Centralized service entry points for Mega platform clients and SDK consumers.
+    /// Centralized service entry points for MobileCore platform clients and SDK consumers.
     /// Production builds default to https://api.mobilecore.win while development builds
     /// may explicitly supply loopback HTTP/WS endpoints with AllowInsecureTransport = true.
     /// </summary>
@@ -53,9 +53,9 @@ namespace MegaApp.Sdk.Uwp
                 !string.IsNullOrEmpty(uri.UserInfo) ||
                 !string.IsNullOrEmpty(uri.Query) ||
                 !string.IsNullOrEmpty(uri.Fragment) ||
-                (uri.Scheme != "https" && !(allowInsecureTransport && uri.Scheme == "http")))
+                (uri.Scheme != "https" && !(allowInsecureTransport && uri.Scheme == "http" && uri.IsLoopback)))
             {
-                throw new ArgumentException("ApiBaseUrl must be an absolute HTTPS URL (HTTP is allowed only when AllowInsecureTransport=true).");
+                throw new ArgumentException("ApiBaseUrl must be an absolute HTTPS URL (loopback HTTP is allowed only when AllowInsecureTransport=true).");
             }
 
             return normalized;

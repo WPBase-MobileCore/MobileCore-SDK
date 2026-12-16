@@ -1,11 +1,13 @@
 using System;
+using System.IO;
+using Windows.Storage;
 using System.Threading.Tasks;
 using Windows.Security.Credentials;
 using Newtonsoft.Json;
 
 namespace MegaApp.Sdk.Uwp
 {
-    public sealed class PasswordVaultTokenStore : IOAuthTokenStore
+    public sealed class PasswordVaultTokenStore : IOAuthTokenStore, IOAuthTokenStoreLock
     {
         private const string UserName = "current-user";
         private readonly string _resource;
@@ -18,6 +20,20 @@ namespace MegaApp.Sdk.Uwp
             }
 
             _resource = "MegaApp.Sdk." + clientId;
+        }
+
+        public async Task<IDisposable> AcquireAsync()
+        {
+            // A file lease survives apartment switches and is released if a background host dies.
+            var path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "mobilecore-oauth.lock");
+            for (var attempt = 0; ; attempt++)
+            {
+                try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+                catch (IOException error) when ((error.HResult & 0xffff) == 32 && attempt < 100)
+                {
+                    await Task.Delay(100);
+                }
+            }
         }
 
         public Task<OAuthTokenSet> LoadAsync()
@@ -68,7 +84,7 @@ namespace MegaApp.Sdk.Uwp
                 var credential = vault.Retrieve(_resource, UserName);
                 vault.Remove(credential);
             }
-            catch
+            catch (Exception exception) when (unchecked((uint)exception.HResult) == 0x80070490)
             {
                 // Missing credentials are already clear.
             }

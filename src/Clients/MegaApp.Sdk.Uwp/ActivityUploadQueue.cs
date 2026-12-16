@@ -5,7 +5,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+#if WINDOWS_UWP
 using Windows.Storage;
+#endif
 
 namespace MegaApp.Sdk.Uwp
 {
@@ -71,6 +73,7 @@ namespace MegaApp.Sdk.Uwp
             };
     }
 
+#if WINDOWS_UWP
     /// <summary>
     /// Bounded, persisted outbox for Activity/Presence writes. It is intentionally
     /// application-scoped, never a global device scanner.
@@ -140,6 +143,8 @@ namespace MegaApp.Sdk.Uwp
         }
     }
 
+#endif
+
     public sealed class ActivityUploadQueue
     {
         private readonly IActivityQueueStore _store;
@@ -170,30 +175,31 @@ namespace MegaApp.Sdk.Uwp
             string clientOperationId,
             CancellationToken cancellationToken)
         {
-            var items = await _store.LoadAsync(cancellationToken);
-            if (items.Count >= _capacity)
+            await _flushGate.WaitAsync(cancellationToken);
+            try
             {
-                var dropped = items[0];
-                items.RemoveAt(0);
-                Interlocked.Increment(ref _dropped);
-                Dropped?.Invoke(this, new ActivityQueueDroppedEventArgs(dropped.Id, "queue_capacity"));
-            }
+                var items = await _store.LoadAsync(cancellationToken);
+                if (items.Any(item => string.Equals(item.Id, clientOperationId, StringComparison.Ordinal))) return true;
+                if (items.Count >= _capacity)
+                {
+                    var dropped = items[0];
+                    items.RemoveAt(0);
+                    Interlocked.Increment(ref _dropped);
+                    Dropped?.Invoke(this, new ActivityQueueDroppedEventArgs(dropped.Id, "queue_capacity"));
+                }
 
-            if (items.Any(item => string.Equals(item.Id, clientOperationId, StringComparison.Ordinal)))
-            {
+                items.Add(new QueuedActivityOperation
+                {
+                    Id = clientOperationId ?? Guid.NewGuid().ToString("N"),
+                    Method = method,
+                    Path = path,
+                    Body = body,
+                    CreatedAtUtc = DateTimeOffset.UtcNow
+                });
+                await _store.SaveAsync(items, cancellationToken);
                 return true;
             }
-
-            items.Add(new QueuedActivityOperation
-            {
-                Id = clientOperationId ?? Guid.NewGuid().ToString("N"),
-                Method = method,
-                Path = path,
-                Body = body,
-                CreatedAtUtc = DateTimeOffset.UtcNow
-            });
-            await _store.SaveAsync(items, cancellationToken);
-            return true;
+            finally { _flushGate.Release(); }
         }
 
         /// <summary>
@@ -260,7 +266,12 @@ namespace MegaApp.Sdk.Uwp
             }
         }
 
-        public Task ClearAsync(CancellationToken cancellationToken) => _store.ClearAsync(cancellationToken);
+        public async Task ClearAsync(CancellationToken cancellationToken)
+        {
+            await _flushGate.WaitAsync(cancellationToken);
+            try { await _store.ClearAsync(cancellationToken); }
+            finally { _flushGate.Release(); }
+        }
     }
 
     public sealed class ActivityQueueDroppedEventArgs : EventArgs

@@ -2,16 +2,36 @@
     x:Class="MegaSdk.Sample.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer>
-        <StackPanel Margin="24">
-            <TextBlock Text="Mega SDK 最小示例" FontSize="24" />
-            <TextBlock Text="登录、授权、活动与系统分享都通过公开 SDK 完成。" TextWrapping="Wrap" />
-            <Button Content="1. 登录 Mega Account" Click="SignInClick" />
-            <Button Content="2. 开启活动与在线状态共享" Click="PrivacyClick" />
-            <Button Content="3. 开始一个示例活动" Click="StartActivityClick" />
-            <Button Content="4. 刷新离线队列" Click="FlushQueueClick" />
-            <Button Content="5. 创建并系统分享结构化卡片" Click="ShareClick" />
-            <TextBlock x:Name="Status" TextWrapping="Wrap" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="16,16,16,8">
+            <TextBlock Text="MobileCore SDK" FontSize="28" FontWeight="Light" />
+            <TextBlock x:Name="Status" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Text="示例应用 · 已接入系统浏览器和商店网页版回退。" />
         </StackPanel>
-    </ScrollViewer>
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="16,8,16,24">
+                <TextBlock Text="账户" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <Button Content="登录 MobileCore 账户" Click="SignInClick" Margin="0,6,0,4" />
+                <Button Content="注册账户" Tag="Register" Click="AccountClick" Margin="0,0,0,4" />
+                <Button Content="找回密码" Tag="Recovery" Click="AccountClick" Margin="0,0,0,4" />
+                <Button Content="账号中心" Tag="Overview" Click="AccountClick" Margin="0,0,0,4" />
+                <Button Content="安全中心" Tag="Security" Click="AccountClick" Margin="0,0,0,4" />
+                <Button Content="管理设备" Tag="Devices" Click="AccountClick" Margin="0,0,0,4" />
+                <Button Content="退出登录" Click="SignOutClick" />
+                <TextBlock Text="活动和分享" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,6" />
+                <Button Content="开启活动与在线状态共享" Click="PrivacyClick" Margin="0,0,0,4" />
+                <Button Content="开始示例活动" Click="StartActivityClick" Margin="0,0,0,4" />
+                <Button Content="刷新离线队列" Click="FlushQueueClick" Margin="0,0,0,4" />
+                <Button Content="通过系统分享示例卡片" Click="ShareClick" />
+                <TextBlock Text="设备和更新" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,6" />
+                <Button Content="同步示例主题偏好" Click="SyncClick" Margin="0,0,0,4" />
+                <Button Content="检查应用更新" Click="CheckClick" Margin="0,0,0,4" />
+                <Button x:Name="UpdateButton" Content="查看商店中的更新" Click="UpdateClick" Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>

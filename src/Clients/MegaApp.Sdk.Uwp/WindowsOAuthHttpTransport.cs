@@ -8,7 +8,7 @@ namespace MegaApp.Sdk.Uwp
 {
     public sealed class WindowsOAuthHttpTransport : IOAuthHttpTransport, IDisposable
     {
-        private readonly HttpClient _client = new HttpClient();
+        private readonly HttpClient _client = new HttpClient(new Windows.Web.Http.Filters.HttpBaseProtocolFilter { AllowAutoRedirect = false });
 
         public async Task<string> PostJsonAsync(string url, string json)
         {
@@ -49,7 +49,9 @@ namespace MegaApp.Sdk.Uwp
                     var body = await response.Content.ReadAsStringAsync();
                     if (!response.IsSuccessStatusCode)
                     {
-                        throw new OAuthClientException("oauth_http_error", body);
+                        throw new OAuthClientException(
+                            "oauth_http_error:" + (int)response.StatusCode + ":" + ReadErrorCode(body),
+                            "The OAuth endpoint rejected the request.");
                     }
 
                     return body;
@@ -68,7 +70,7 @@ namespace MegaApp.Sdk.Uwp
             {
                 var json = JObject.Parse(body);
                 var code = json["code"]?.ToString() ?? json["error"]?.ToString();
-                return string.IsNullOrEmpty(code) ? "unknown" : code;
+                return code != null && System.Text.RegularExpressions.Regex.IsMatch(code, @"\A[a-zA-Z0-9_-]{1,80}\z") ? code : "unknown";
             }
             catch
             {

@@ -10,7 +10,7 @@ namespace MegaApp.Sdk.Uwp
     /// <summary>Windows.Web.Http transport with explicit bearer tokens and a JSON body.</summary>
     public sealed class WindowsMegaApiTransport : IMegaApiTransport, IDisposable
     {
-        private readonly HttpClient _client = new HttpClient();
+        private readonly HttpClient _client = new HttpClient(new Windows.Web.Http.Filters.HttpBaseProtocolFilter { AllowAutoRedirect = false });
 
         public async Task<MegaApiResponse> SendAsync(
             string method,
@@ -40,7 +40,7 @@ namespace MegaApp.Sdk.Uwp
                 {
                     var body = response.Content == null
                         ? string.Empty
-                        : await response.Content.ReadAsStringAsync();
+                        : await response.Content.ReadAsStringAsync().AsTask(cancellationToken);
                     return new MegaApiResponse((int)response.StatusCode, body);
                 }
             }

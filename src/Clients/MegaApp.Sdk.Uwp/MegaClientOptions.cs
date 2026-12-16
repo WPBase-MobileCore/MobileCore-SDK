@@ -3,11 +3,11 @@ using System;
 namespace MegaApp.Sdk.Uwp
 {
     /// <summary>
-    /// Configuration for a third-party Mega app. Defaults to the centralized production
+    /// Configuration for a third-party MobileCore app. Defaults to the centralized production
     /// service endpoint (<see cref="MegaServiceEndpoints.ProductionApiBaseUrl"/>); development
     /// builds may override with an explicit loopback URL and <see cref="AllowInsecureTransport"/>.
     /// </summary>
-    public sealed class MegaClientOptions
+    public class MegaClientOptions
     {
         public string ApiBaseUrl { get; set; } = MegaServiceEndpoints.ProductionApiBaseUrl;
 
@@ -35,9 +35,10 @@ namespace MegaApp.Sdk.Uwp
             if (!string.IsNullOrWhiteSpace(ActivityWebSocketUri))
             {
                 if (!Uri.TryCreate(ActivityWebSocketUri, UriKind.Absolute, out var explicitUri) ||
-                    (explicitUri.Scheme != "wss" && !(AllowInsecureTransport && explicitUri.Scheme == "ws")))
+                    !string.IsNullOrEmpty(explicitUri.UserInfo) || !string.IsNullOrEmpty(explicitUri.Fragment) ||
+                    (explicitUri.Scheme != "wss" && !(AllowInsecureTransport && explicitUri.Scheme == "ws" && explicitUri.IsLoopback)))
                 {
-                    throw new ArgumentException("ActivityWebSocketUri must use wss (ws only when AllowInsecureTransport=true).");
+                    throw new ArgumentException("ActivityWebSocketUri must use wss (loopback ws only when AllowInsecureTransport=true).");
                 }
 
                 return ActivityWebSocketUri;

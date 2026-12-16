@@ -14,6 +14,7 @@ namespace MegaApp.Sdk.Uwp
         private readonly IOAuthBrowserLauncher _browser;
         private readonly IOAuthAuthorizationStore _authorizationStore;
         private readonly SemaphoreSlim _refreshGate = new SemaphoreSlim(1, 1);
+        private DateTimeOffset _pendingAtUtc;
         private string _pendingState;
         private string _pendingVerifier;
 
@@ -50,6 +51,7 @@ namespace MegaApp.Sdk.Uwp
                 challenge,
                 scopes);
 
+            _pendingAtUtc = DateTimeOffset.UtcNow;
             _pendingState = state;
             _pendingVerifier = verifier;
             return new OAuthAuthorizationRequest(uri, state, verifier);
@@ -58,46 +60,45 @@ namespace MegaApp.Sdk.Uwp
         public async Task<OAuthAuthorizationRequest> LaunchAuthorizationAsync(IEnumerable<string> scopes)
         {
             var request = CreateAuthorizationRequest(scopes);
-            if (_authorizationStore != null)
+            try
             {
-                await _authorizationStore.SaveAsync(new PendingAuthorization(
-                    request.State,
-                    request.CodeVerifier,
-                    _options.RedirectUri,
-                    DateTimeOffset.UtcNow));
-            }
-
-            if (!await _browser.LaunchAsync(new Uri(request.AuthorizationUri)))
-            {
-                _pendingState = null;
-                _pendingVerifier = null;
                 if (_authorizationStore != null)
-                {
-                    await _authorizationStore.ClearAsync();
-                }
-
-                throw new OAuthClientException("browser_launch_failed", "The system browser could not be opened.");
+                    await _authorizationStore.SaveAsync(new PendingAuthorization(request.State,
+                        request.CodeVerifier, _options.RedirectUri, _pendingAtUtc));
+                if (!await _browser.LaunchAsync(new Uri(request.AuthorizationUri)))
+                    throw new OAuthClientException("browser_launch_failed", "The system browser could not be opened.");
+                return request;
             }
-
-            return request;
+            catch
+            {
+                await CancelAuthorizationAsync();
+                throw;
+            }
         }
 
-        public async Task<OAuthTokenSet> CompleteAuthorizationAsync(Uri callback)
+        public Task<OAuthTokenSet> CompleteAuthorizationAsync(Uri callback) =>
+            WithLeaseAsync(() => CompleteCoreAsync(callback));
+
+        private async Task<OAuthTokenSet> CompleteCoreAsync(Uri callback)
         {
             if (string.IsNullOrEmpty(_pendingState) || string.IsNullOrEmpty(_pendingVerifier))
             {
                 var pending = _authorizationStore == null ? null : await _authorizationStore.LoadAsync();
-                if (pending == null || DateTimeOffset.UtcNow - pending.CreatedAtUtc > TimeSpan.FromMinutes(10))
+                if (pending == null || pending.RedirectUri != _options.RedirectUri || !OAuthPkce.IsValidVerifier(pending.CodeVerifier))
                 {
                     throw new OAuthClientException("no_pending_authorization", "No authorization request is pending.");
                 }
 
+                _pendingAtUtc = pending.CreatedAtUtc;
                 _pendingState = pending.State;
                 _pendingVerifier = pending.CodeVerifier;
             }
 
             try
             {
+                var age = DateTimeOffset.UtcNow - _pendingAtUtc;
+                if (age < TimeSpan.FromMinutes(-1) || age > TimeSpan.FromMinutes(10))
+                    throw new OAuthClientException("no_pending_authorization", "The authorization request has expired.");
                 if (!OAuthPkce.IsMatchingRedirect(callback, _options.RedirectUri))
                 {
                     throw new OAuthClientException("invalid_redirect", "The authorization callback URI did not match.");
@@ -118,7 +119,7 @@ namespace MegaApp.Sdk.Uwp
                     client_id = _options.ClientId
                 });
                 var response = await _transport.PostJsonAsync(_options.TokenEndpoint, json);
-                var tokens = JsonConvert.DeserializeObject<TokenResponse>(response).ToTokenSet();
+                var tokens = ParseTokens(response, null);
                 await _tokenStore.SaveAsync(tokens);
                 return tokens;
             }
@@ -140,102 +141,143 @@ namespace MegaApp.Sdk.Uwp
             return _authorizationStore == null ? Task.CompletedTask : _authorizationStore.ClearAsync();
         }
 
-        public async Task<OAuthTokenSet> RefreshAsync()
+        private async Task<T> WithLeaseAsync<T>(Func<Task<T>> action)
         {
             await _refreshGate.WaitAsync();
             try
             {
-                return await RefreshCoreAsync();
+                var lockStore = _tokenStore as IOAuthTokenStoreLock;
+                using (lockStore == null ? null : await lockStore.AcquireAsync())
+                    return await action();
             }
-            finally
-            {
-                _refreshGate.Release();
-            }
+            finally { _refreshGate.Release(); }
+        }
+
+        public async Task<OAuthTokenSet> RefreshAsync()
+        {
+            var observed = await _tokenStore.LoadAsync();
+            if (observed == null) throw new OAuthClientException("no_refresh_token", "No refresh token is available.");
+            return await RefreshObservedAsync(observed.AccessToken);
         }
 
         public async Task<string> GetValidAccessTokenAsync(bool forceRefresh = false)
         {
-            var current = await _tokenStore.LoadAsync();
-            if (current == null)
-            {
-                throw new OAuthClientException("not_authenticated", "The user is not authenticated.");
-            }
-
+            var current = await RequireTokensAsync();
             if (!forceRefresh && current.ExpiresAtUtc > DateTimeOffset.UtcNow.AddSeconds(60))
-            {
                 return current.AccessToken;
-            }
+            return (await RefreshObservedAsync(current.AccessToken)).AccessToken;
+        }
 
-            await _refreshGate.WaitAsync();
+        public async Task<string> RetryUnauthorizedAsync(string rejectedAccessToken)
+        {
+            if (string.IsNullOrEmpty(rejectedAccessToken)) throw new ArgumentNullException(nameof(rejectedAccessToken));
+            return (await RefreshObservedAsync(rejectedAccessToken)).AccessToken;
+        }
+
+        private async Task<OAuthTokenSet> RequireTokensAsync()
+        {
+            var current = await _tokenStore.LoadAsync();
+            if (current == null || string.IsNullOrEmpty(current.AccessToken))
+                throw new OAuthClientException("not_authenticated", "The user is not authenticated.");
+            return current;
+        }
+
+        private Task<OAuthTokenSet> RefreshObservedAsync(string rejected) => WithLeaseAsync(async () =>
+        {
+            var current = await RequireTokensAsync();
+            // A different caller or background host may already have rotated this token.
+            if (current.AccessToken != rejected) return current;
+            if (string.IsNullOrEmpty(current.RefreshToken))
+                throw new OAuthClientException("no_refresh_token", "No refresh token is available.");
+            var json = JsonConvert.SerializeObject(new
+            {
+                grant_type = "refresh_token", refresh_token = current.RefreshToken, client_id = _options.ClientId
+            });
             try
             {
-                current = await _tokenStore.LoadAsync();
-                if (current == null)
-                {
-                    throw new OAuthClientException("not_authenticated", "The user is not authenticated.");
-                }
+                var response = await _transport.PostJsonAsync(_options.TokenEndpoint, json);
+                var tokens = ParseTokens(response, current);
+                await _tokenStore.SaveAsync(tokens);
+                return tokens;
+            }
+            catch (Exception error) when (PermanentFailure(error))
+            {
+                await _tokenStore.ClearAsync();
+                throw;
+            }
+        });
 
-                if (!forceRefresh && current.ExpiresAtUtc > DateTimeOffset.UtcNow.AddSeconds(60))
-                {
-                    return current.AccessToken;
-                }
+        private static OAuthTokenSet ParseTokens(string body, OAuthTokenSet previous)
+        {
+            var payload = JsonConvert.DeserializeObject<TokenResponse>(body);
+            if (payload == null || string.IsNullOrWhiteSpace(payload.AccessToken) || payload.ExpiresIn <= 0 ||
+                !string.Equals(payload.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase))
+                throw new OAuthClientException("invalid_token_response", "The authorization server returned incomplete tokens.");
+            if (previous != null)
+            {
+                if (string.IsNullOrEmpty(payload.RefreshToken)) payload.RefreshToken = previous.RefreshToken;
+                if (string.IsNullOrEmpty(payload.Scope)) payload.Scope = previous.Scope;
+                if (string.IsNullOrEmpty(payload.ConsentId)) payload.ConsentId = previous.ConsentId;
+            }
+            return payload.ToTokenSet();
+        }
 
-                var refreshed = await RefreshCoreAsync();
-                return refreshed.AccessToken;
+        private static bool Unauthorized(Exception error) =>
+            (error as MegaApiException)?.StatusCode == 401 ||
+            ((error as OAuthClientException)?.Code ?? "").StartsWith("oauth_http_error:401:", StringComparison.Ordinal);
+
+        internal static bool PermanentFailure(Exception error)
+        {
+            var code = (error as MegaApiException)?.Code ?? (error as OAuthClientException)?.Code ?? "";
+            switch (code.Substring(code.LastIndexOf(':') + 1).ToUpperInvariant())
+            {
+                case "INVALID_GRANT": case "OAUTH_INVALID_GRANT": case "AUTH_SESSION_REVOKED":
+                case "AUTH_REFRESH_INVALID": case "AUTH_REFRESH_REUSED": case "ACCOUNT_DISABLED":
+                case "ACCOUNT_BANNED": case "PASSWORD_RESET": case "CONSENT_REVOKED":
+                    return true;
+                default: return false;
+            }
+        }
+
+        public Task RevokeAsync() => WithLeaseAsync(async () =>
+        {
+            try
+            {
+                var current = await _tokenStore.LoadAsync();
+                if (current != null)
+                {
+                    var refresh = !string.IsNullOrEmpty(current.RefreshToken);
+                    var json = JsonConvert.SerializeObject(new
+                    {
+                        token = refresh ? current.RefreshToken : current.AccessToken,
+                        client_id = _options.ClientId,
+                        token_type_hint = refresh ? "refresh_token" : "access_token"
+                    });
+                    await _transport.PostJsonAsync(_options.RevokeEndpoint, json);
+                }
+                return true;
             }
             finally
             {
-                _refreshGate.Release();
+                try { await _tokenStore.ClearAsync(); }
+                finally { await CancelAuthorizationAsync(); }
             }
-        }
-
-        private async Task<OAuthTokenSet> RefreshCoreAsync()
-        {
-            var current = await _tokenStore.LoadAsync();
-            if (current == null || string.IsNullOrEmpty(current.RefreshToken))
-            {
-                throw new OAuthClientException("no_refresh_token", "No refresh token is available.");
-            }
-
-            var json = JsonConvert.SerializeObject(new
-            {
-                grant_type = "refresh_token",
-                refresh_token = current.RefreshToken,
-                client_id = _options.ClientId
-            });
-            var response = await _transport.PostJsonAsync(_options.TokenEndpoint, json);
-            var tokens = JsonConvert.DeserializeObject<TokenResponse>(response).ToTokenSet();
-            await _tokenStore.SaveAsync(tokens);
-            return tokens;
-        }
-
-        public async Task RevokeAsync()
-        {
-            var current = await _tokenStore.LoadAsync();
-            if (current == null)
-            {
-                return;
-            }
-
-            var token = string.IsNullOrEmpty(current.RefreshToken)
-                ? current.AccessToken
-                : current.RefreshToken;
-            var json = JsonConvert.SerializeObject(new
-            {
-                token,
-                client_id = _options.ClientId,
-                token_type_hint = string.IsNullOrEmpty(current.RefreshToken) ? "access_token" : "refresh_token"
-            });
-            await _transport.PostJsonAsync(_options.RevokeEndpoint, json);
-            await _tokenStore.ClearAsync();
-            await CancelAuthorizationAsync();
-        }
+        });
 
         public async Task<OAuthUserInfo> GetUserInfoAsync()
         {
-            var accessToken = await GetValidAccessTokenAsync();
-            var response = await _transport.GetJsonAsync(_options.UserInfoEndpoint, accessToken);
-            return JsonConvert.DeserializeObject<OAuthUserInfo>(response);
+            var token = await GetValidAccessTokenAsync();
+            string response;
+            try { response = await _transport.GetJsonAsync(_options.UserInfoEndpoint, token); }
+            catch (Exception error) when (Unauthorized(error))
+            {
+                token = await RetryUnauthorizedAsync(token);
+                response = await _transport.GetJsonAsync(_options.UserInfoEndpoint, token);
+            }
+            var user = JsonConvert.DeserializeObject<OAuthUserInfo>(response);
+            if (user == null || string.IsNullOrWhiteSpace(user.Subject))
+                throw new OAuthClientException("invalid_user_info", "The account response is incomplete.");
+            return user;
         }
 
         private static void ValidateOptions(OAuthSdkOptions options)

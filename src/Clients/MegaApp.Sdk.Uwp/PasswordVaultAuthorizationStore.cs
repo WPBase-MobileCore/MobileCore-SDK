@@ -44,7 +44,7 @@ namespace MegaApp.Sdk.Uwp
                 var pending = JsonConvert.DeserializeObject<PendingAuthorization>(credential.Password);
                 return Task.FromResult(pending);
             }
-            catch
+            catch (Exception exception) when (unchecked((uint)exception.HResult) == 0x80070490)
             {
                 return Task.FromResult<PendingAuthorization>(null);
             }
@@ -64,7 +64,7 @@ namespace MegaApp.Sdk.Uwp
                 var credential = vault.Retrieve(_resource, UserName);
                 vault.Remove(credential);
             }
-            catch
+            catch (Exception exception) when (unchecked((uint)exception.HResult) == 0x80070490)
             {
                 // Missing credentials are already clear.
             }

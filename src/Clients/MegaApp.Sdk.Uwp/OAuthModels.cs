@@ -70,7 +70,12 @@ namespace MegaApp.Sdk.Uwp
 
     public sealed class OAuthUserInfo
     {
-        public string Subject { get; set; }
+        // Existing deployments return "subject". OIDC-compatible endpoints return "sub".
+        [Newtonsoft.Json.JsonProperty("subject")] public string Subject { get; set; }
+        [Newtonsoft.Json.JsonProperty("sub")] private string Sub { set { if (string.IsNullOrEmpty(Subject)) Subject = value; } }
+        [Newtonsoft.Json.JsonProperty("username")] public string Username { get; set; }
+        [Newtonsoft.Json.JsonProperty("display_name")] public string DisplayName { get; set; }
+        [Newtonsoft.Json.JsonProperty("avatar_url")] public string AvatarUrl { get; set; }
 
         [Newtonsoft.Json.JsonProperty("app_id")]
         public string AppId { get; set; }

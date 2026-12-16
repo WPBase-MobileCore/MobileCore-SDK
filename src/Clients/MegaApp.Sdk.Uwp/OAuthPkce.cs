@@ -36,7 +36,8 @@ namespace MegaApp.Sdk.Uwp
                 throw new ArgumentException("The PKCE verifier is invalid.", nameof(verifier));
             }
 
-            return Base64Url(SHA256.Create().ComputeHash(Encoding.ASCII.GetBytes(verifier)));
+            using (var sha = SHA256.Create())
+                return Base64Url(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
         }
 
         public static bool IsValidVerifier(string verifier)
@@ -102,7 +103,7 @@ namespace MegaApp.Sdk.Uwp
 
         public static bool IsMatchingRedirect(Uri callback, string expectedRedirectUri)
         {
-            if (callback == null ||
+            if (callback == null || !callback.IsAbsoluteUri || callback.UserInfo.Length != 0 || callback.Fragment.Length != 0 ||
                 !Uri.TryCreate(expectedRedirectUri, UriKind.Absolute, out var expected))
             {
                 return false;
