@@ -1,12 +1,17 @@
 # 统一账户和 OAuth
 
-应用可以在未安装 Social 和 Store 时独立完成注册、登录、账号管理与恢复。系统浏览器负责输入密码和敏感操作。公共 UWP 客户端不持有应用密钥。生产服务使用 HTTPS/WSS，明文仅限显式开启的回环开发环境。
+账号中心上线后，应用可通过系统浏览器独立完成注册、登录、账号管理与恢复，无需安装 Social 或 Store。公共 UWP 客户端不持有应用密钥。生产服务使用 HTTPS/WSS，明文仅限显式开启的回环开发环境。
 
 ## 账号入口
 
 ```csharp
 var center = new AccountCenter(new WindowsOAuthBrowserLauncher());
-bool opened = await center.OpenAsync(AccountPage.Register);
+var result = await center.TryOpenAsync(AccountPage.Register, cancellationToken);
+if (result == AccountOpenResult.NotPublished)
+{
+    // 仅对已登记本应用 OAuth 客户端的 MobileCore 服务启用。让用户选择是否继续。
+    status.Text = "当前服务尚未开放独立注册，可从登录页注册。";
+}
 ```
 
 | AccountPage | 地址路径 |
@@ -19,8 +24,15 @@ bool opened = await center.OpenAsync(AccountPage.Register);
 | Devices | /account/devices |
 | Apps | /account/apps |
 | Privacy | /account/privacy |
+| Profile | /account/profile |
+| History | /account/history |
+| Verify | /account/verify |
 
-账号页面只接收页面地址，不附加令牌。应用登录需另行调用 OAuth 流程。
+账号页面只接收页面地址，不附加令牌。应用登录需另行调用 OAuth 流程。`GetUri` 仅构造地址，无法确认服务是否开放。建议使用 `TryOpenAsync`。原 `OpenAsync` 仅在返回 `Opened` 时为 true。
+
+探测为匿名 HTTPS GET，不发送账号 Cookie 或令牌，禁止自动重定向。受保护的入口只接受同源登录页及完全匹配的 returnUrl，并再次确认登录页可用。公开页须返回 HTML 和 `X-MobileCore-Account: 1`。自托管服务需保留该响应头。404 和 410 返回 `NotPublished`，超时、错误响应或意外跳转返回 `Unavailable`，系统无法打开浏览器时返回 `BrowserUnavailable`。取消令牌可终止探测。浏览器启动不代表用户完成操作。
+
+已有应用登录授权但尚未部署独立账号中心时，经用户点击注册，可调用 `await client.OAuth.LaunchRegistrationAsync(scopes)`。该方法要求同一 HTTPS 站点的 `/api/v2/oauth/authorize`，将原授权请求作为站内返回路径传给旧注册页，延续原回调、state 和 PKCE 存储。不要把用户重定向到没有返回路径的旧注册页。第三方应用不应收集账户密码，也不能用普通资料授权管理其他设备会话。
 
 ## 授权码与 PKCE
 

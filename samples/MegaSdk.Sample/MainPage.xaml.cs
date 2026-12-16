@@ -25,7 +25,10 @@ namespace MegaSdk.Sample
             try
             {
                 var page = (AccountPage)Enum.Parse(typeof(AccountPage), (string)((Button)sender).Tag);
-                ShowStatus(await App.MobileCore.Account.OpenAsync(page) ? "请在系统浏览器中完成操作。" : "无法打开系统浏览器。");
+                var result = await App.MobileCore.Account.TryOpenAsync(page);
+                ShowStatus(result == AccountOpenResult.Opened ? "请在系统浏览器中完成操作。" :
+                    result == AccountOpenResult.NotPublished ? "当前服务尚未开放这个账号页面。" :
+                    result == AccountOpenResult.BrowserUnavailable ? "无法打开系统浏览器。" : "无法连接账号中心，请稍后重试。");
             }
             catch (Exception) { ShowStatus("账号中心暂不可用。"); }
         }

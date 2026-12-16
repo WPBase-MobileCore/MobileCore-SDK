@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = '2.1.0-beta.2'
+$version = '2.1.0-beta.3'
 $name = "MobileCore.Sdk.Uwp-$version"
 if (!$SkipBuild -and !$SourceOnly) {
     $arguments = @{ MsBuildPath = $MsBuildPath; RunTests = $true }
@@ -60,7 +60,7 @@ if (!$SourceOnly) {
     foreach ($platform in @('ARM','x86')) {
         $dll = "src\Clients\MegaApp.Sdk.Uwp\bin\$platform\Release\MegaApp.Sdk.Uwp.dll"
         $path = Join-Path $repo $dll
-        if ([Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileVersion -ne '2.1.0.2') {
+        if ([Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileVersion -ne '2.1.0.3') {
             throw "Wrong SDK version for $platform."
         }
         $image = [IO.File]::ReadAllBytes($path)

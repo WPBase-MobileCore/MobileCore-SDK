@@ -70,7 +70,7 @@ foreach ($platform in $Platforms) {
             $file = Get-Item -LiteralPath (Join-Path $folder "bin\$platform\Release\$name.dll")
             $identity = [Reflection.AssemblyName]::GetAssemblyName($file.FullName)
             if ($identity.Name -ne 'MegaApp.Sdk.Uwp' -or $identity.Version.ToString() -ne '0.0.0.0' -or
-                [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName).FileVersion -ne '2.1.0.2') {
+                [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName).FileVersion -ne '2.1.0.3') {
                 throw 'Unexpected compatibility assembly identity.'
             }
         }

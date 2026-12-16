@@ -57,15 +57,30 @@ namespace MegaApp.Sdk.Uwp
             return new OAuthAuthorizationRequest(uri, state, verifier);
         }
 
-        public async Task<OAuthAuthorizationRequest> LaunchAuthorizationAsync(IEnumerable<string> scopes)
+        public Task<OAuthAuthorizationRequest> LaunchAuthorizationAsync(IEnumerable<string> scopes) =>
+            LaunchCoreAsync(scopes, false);
+
+        // Older deployments only accept /api/v2/oauth/authorize?... as a registration return path.
+        public Task<OAuthAuthorizationRequest> LaunchRegistrationAsync(IEnumerable<string> scopes) =>
+            LaunchCoreAsync(scopes, true);
+
+        private async Task<OAuthAuthorizationRequest> LaunchCoreAsync(IEnumerable<string> scopes, bool register)
         {
             var request = CreateAuthorizationRequest(scopes);
             try
             {
+                var uri = new Uri(request.AuthorizationUri);
+                if (register)
+                {
+                    if (uri.Scheme != "https" || uri.AbsolutePath != "/api/v2/oauth/authorize" ||
+                        uri.UserInfo.Length > 0 || uri.Fragment.Length > 0)
+                        throw new ArgumentException("Registration requires the MobileCore HTTPS authorization endpoint.");
+                    uri = new Uri(uri, "/api/v2/oauth/register?returnUrl=" + Uri.EscapeDataString(uri.PathAndQuery));
+                }
                 if (_authorizationStore != null)
                     await _authorizationStore.SaveAsync(new PendingAuthorization(request.State,
                         request.CodeVerifier, _options.RedirectUri, _pendingAtUtc));
-                if (!await _browser.LaunchAsync(new Uri(request.AuthorizationUri)))
+                if (!await _browser.LaunchAsync(uri))
                     throw new OAuthClientException("browser_launch_failed", "The system browser could not be opened.");
                 return request;
             }

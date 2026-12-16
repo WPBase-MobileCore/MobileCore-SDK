@@ -122,7 +122,9 @@
 
 | 方法 | 说明 |
 |---|---|
-| `client.Account.GetUri(page)` / `OpenAsync(page)` | 获取 HTTPS 地址或打开系统浏览器，参阅 [账号与 OAuth](OAUTH.md) |
+| `client.Account.GetUri(page)` / `OpenAsync(page)` | 构造 HTTPS 地址或检查页面后打开系统浏览器，参阅 [账号与 OAuth](OAUTH.md) |
+| `client.Account.TryOpenAsync(page, cancellationToken)` | 返回 Opened、NotPublished、Unavailable 或 BrowserUnavailable，取消时抛出 OperationCanceledException |
+| `client.OAuth.LaunchRegistrationAsync(scopes)` | 从注册进入当前应用的授权码流程，保留 PKCE 和回跳校验 |
 | `client.CreateSyncClientAsync(deviceName, store, allowedSettings, enableLibrary)` | 读取当前主体后创建同步实例，默认不启用应用库 |
 | `SyncClient.ReadAsync(ct)` | 本机设备 ID、游标、云端记录、待发队列及冲突 |
 | `QueueAsync(kind,key,value,ct,origin)` / `QueueBatchAsync(changes,ct)` | 本机入队，传入 null 值表示删除 |

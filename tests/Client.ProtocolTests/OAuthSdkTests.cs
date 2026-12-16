@@ -294,9 +294,42 @@ namespace MegaApp.Client.Core.Tests
                 Task.FromResult("{\"subject\":\"user-id\",\"app_id\":\"mega-social\",\"consent_id\":\"consent-id\",\"scope\":\"profile.read\"}");
         }
 
+        [Fact]
+        public async Task RegistrationReturnsToOriginalAuthorizationWithPersistedPkce()
+        {
+            var browser = new FakeBrowser();
+            var pending = new FakeAuthorizationStore();
+            var client = new OAuthClient(Options(), new FakeTransport(), new FakeTokenStore(null), browser, pending);
+            var request = await client.LaunchRegistrationAsync(new[] { "profile.read", "offline_access" });
+            Assert.Equal("https://megaapp.example/api/v2/oauth/register", browser.Opened.GetLeftPart(UriPartial.Path));
+            Assert.Equal(new Uri(request.AuthorizationUri).PathAndQuery, ParseQuery(browser.Opened.Query)["returnUrl"]);
+            var saved = await pending.LoadAsync();
+            Assert.Equal(request.State, saved.State);
+            Assert.Equal(request.CodeVerifier, saved.CodeVerifier);
+            Assert.DoesNotContain(request.CodeVerifier, browser.Opened.AbsoluteUri, StringComparison.Ordinal);
+            Assert.Equal("S256", ParseQuery(new Uri(request.AuthorizationUri).Query)["code_challenge_method"]);
+        }
+
+        [Theory]
+        [InlineData("http://example.org/api/v2/oauth/authorize")]
+        [InlineData("https://example.org/other")]
+        [InlineData("https://test@example.org/api/v2/oauth/authorize")]
+        public async Task RegistrationRejectsUnrelatedEndpointsAndClearsPendingState(string address)
+        {
+            var options = Options();
+            options.AuthorizationEndpoint = address;
+            var browser = new FakeBrowser();
+            var pending = new FakeAuthorizationStore();
+            var client = new OAuthClient(options, new FakeTransport(), new FakeTokenStore(null), browser, pending);
+            await Assert.ThrowsAsync<ArgumentException>(() => client.LaunchRegistrationAsync(new[] { "profile.read" }));
+            Assert.Null(browser.Opened);
+            Assert.Null(await pending.LoadAsync());
+        }
+
         private sealed class FakeBrowser : IOAuthBrowserLauncher
         {
-            public Task<bool> LaunchAsync(Uri authorizationUri) => Task.FromResult(true);
+            public Uri Opened;
+            public Task<bool> LaunchAsync(Uri authorizationUri) { Opened = authorizationUri; return Task.FromResult(true); }
         }
 
         private static Dictionary<string, string> ParseQuery(string query)

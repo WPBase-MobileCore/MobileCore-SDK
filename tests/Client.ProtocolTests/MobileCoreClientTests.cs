@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using MegaApp.Sdk.Uwp;
@@ -21,7 +23,97 @@ namespace MegaApp.Client.Core.Tests
 
         private sealed class Browser : IOAuthBrowserLauncher
         {
-            public Task<bool> LaunchAsync(Uri authorizationUri) => Task.FromResult(true);
+            public bool Succeeds = true;
+            public Uri Launched;
+            public Task<bool> LaunchAsync(Uri authorizationUri) { Launched = authorizationUri; return Task.FromResult(Succeeds); }
+        }
+
+        private sealed class Portal : HttpMessageHandler
+        {
+            public readonly List<Uri> Visits = new List<Uri>();
+            public int Status = 302;
+            public int PublicStatus = 200;
+            public bool Marker = true;
+            public string Redirect = "/account/login?returnUrl=%2Faccount%2Fsecurity";
+            public bool Credentials;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                Visits.Add(request.RequestUri);
+                Credentials |= request.Headers.Authorization != null || request.Headers.Contains("Cookie") ||
+                    request.RequestUri.Query.Length != 0 || request.Method != HttpMethod.Get || request.Content != null;
+                var signIn = request.RequestUri.AbsolutePath != "/account/security";
+                var message = new HttpResponseMessage((HttpStatusCode)(signIn ? PublicStatus : Status))
+                {
+                    Content = new StringContent("", System.Text.Encoding.UTF8, "text/html"), RequestMessage = request
+                };
+                if (Marker) message.Headers.Add("X-MobileCore-Account", "1");
+                if (!signIn && Status == 302) message.Headers.Location = new Uri(Redirect, UriKind.RelativeOrAbsolute);
+                return Task.FromResult(message);
+            }
+        }
+
+        [Theory]
+        [InlineData(404, 200, true, AccountOpenResult.NotPublished)]
+        [InlineData(410, 200, true, AccountOpenResult.NotPublished)]
+        [InlineData(503, 200, true, AccountOpenResult.Unavailable)]
+        [InlineData(200, 200, true, AccountOpenResult.Unavailable)]
+        [InlineData(302, 404, true, AccountOpenResult.NotPublished)]
+        [InlineData(302, 200, false, AccountOpenResult.Unavailable)]
+        [InlineData(302, 302, true, AccountOpenResult.Unavailable)]
+        [InlineData(302, 200, true, AccountOpenResult.Opened)]
+        public async Task PortalChecksPageAndLoginWithoutSendingCredentials(int status, int form, bool marker, AccountOpenResult expected)
+        {
+            var portal = new Portal { Status = status, PublicStatus = form, Marker = marker };
+            var browser = new Browser();
+            using (var client = new HttpClient(portal))
+            {
+                var account = new AccountCenter(browser, "https://api.example.org", client);
+                Assert.Equal(expected, await account.TryOpenAsync(AccountPage.Security));
+                Assert.Equal(status == 302 ? 2 : 1, portal.Visits.Count);
+                Assert.All(portal.Visits, uri => Assert.Equal("api.example.org", uri.Host));
+                Assert.False(portal.Credentials);
+                Assert.Equal(expected == AccountOpenResult.Opened ? account.GetUri(AccountPage.Security) : null, browser.Launched);
+            }
+        }
+
+        [Theory]
+        [InlineData("//evil.example.org/account/login?returnUrl=%2Faccount%2Fsecurity")]
+        [InlineData("https://api.example.org:444/account/login?returnUrl=%2Faccount%2Fsecurity")]
+        [InlineData("http://api.example.org/account/login?returnUrl=%2Faccount%2Fsecurity")]
+        [InlineData("/account/login?returnUrl=%2Faccount%2Fsecurity&returnUrl=%2Fother")]
+        [InlineData("/account/login?returnUrl=%2Faccount%2Fapps")]
+        [InlineData("/account/login?returnUrl=%2F%2Fevil.example.org")]
+        public async Task PortalDoesNotFollowForeignOrChangedRedirects(string next)
+        {
+            var portal = new Portal { Redirect = next };
+            var browser = new Browser();
+            using (var client = new HttpClient(portal))
+            {
+                Assert.False(await new AccountCenter(browser, "https://api.example.org", client).OpenAsync(AccountPage.Security));
+                Assert.Single(portal.Visits);
+                Assert.Null(browser.Launched);
+            }
+        }
+
+        [Theory]
+        [InlineData(AccountPage.Login)]
+        [InlineData(AccountPage.Recovery)]
+        [InlineData(AccountPage.Register)]
+        public async Task PublicFormsCheckAvailabilityAndHonorCancellation(AccountPage page)
+        {
+            var portal = new Portal();
+            var browser = new Browser { Succeeds = false };
+            using (var client = new HttpClient(portal))
+            {
+                var account = new AccountCenter(browser, null, client);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => account.TryOpenAsync(page, new CancellationToken(true)));
+                Assert.Empty(portal.Visits);
+                Assert.Equal(AccountOpenResult.BrowserUnavailable, await account.TryOpenAsync(page));
+                Assert.Equal(account.GetUri(page), browser.Launched);
+                Assert.Single(portal.Visits);
+                portal.PublicStatus = 404;
+                Assert.Equal(AccountOpenResult.NotPublished, await account.TryOpenAsync(page));
+            }
         }
 
         private sealed class Transport : IMegaApiTransport
@@ -60,6 +152,10 @@ namespace MegaApp.Client.Core.Tests
         [InlineData(AccountPage.Devices, "/account/devices")]
         [InlineData(AccountPage.Privacy, "/account/privacy")]
         [InlineData(AccountPage.Apps, "/account/apps")]
+        [InlineData(AccountPage.Profile, "/account/profile")]
+        [InlineData(AccountPage.History, "/account/history")]
+        [InlineData(AccountPage.Verify, "/account/verify")]
+        [InlineData(AccountPage.Login, "/account/login")]
         public void AccountUrisContainNoCredentialsAndPreserveLegacyEntryPoint(AccountPage page, string path)
         {
             using (MegaClient client = Create(new MemoryTokens(), new Transport()))
