@@ -71,8 +71,8 @@ namespace MegaSdk.Sample
 
     internal static class AppSettings
     {
-        // Replace with the developer portal values. Never commit real credentials.
-        public const string MegaApiBase = "https://api.example.invalid";
+        // Production defaults to MegaServiceEndpoints.ProductionApiBaseUrl; set Local override only for dev.
+        public const string MegaApiBase = MegaApp.Sdk.Uwp.MegaServiceEndpoints.ProductionApiBaseUrl;
         public const string MegaClientId = "app-your-client-id";
         public const bool AllowLocalDevelopment = false;
     }

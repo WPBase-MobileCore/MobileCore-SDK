@@ -3,12 +3,13 @@ using System;
 namespace MegaApp.Sdk.Uwp
 {
     /// <summary>
-    /// Configuration for a third-party Mega app. The server address is always
-    /// supplied by the app; the SDK never defaults to a loopback or production host.
+    /// Configuration for a third-party Mega app. Defaults to the centralized production
+    /// service endpoint (<see cref="MegaServiceEndpoints.ProductionApiBaseUrl"/>); development
+    /// builds may override with an explicit loopback URL and <see cref="AllowInsecureTransport"/>.
     /// </summary>
     public sealed class MegaClientOptions
     {
-        public string ApiBaseUrl { get; set; }
+        public string ApiBaseUrl { get; set; } = MegaServiceEndpoints.ProductionApiBaseUrl;
 
         public string ClientId { get; set; }
 
@@ -26,14 +27,7 @@ namespace MegaApp.Sdk.Uwp
 
         public string GetApiBase()
         {
-            var value = (ApiBaseUrl ?? string.Empty).Trim().TrimEnd('/');
-            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != "https" && !(AllowInsecureTransport && uri.Scheme == "http")))
-            {
-                throw new ArgumentException("ApiBaseUrl must be an absolute HTTPS URL (HTTP is allowed only when AllowInsecureTransport=true).");
-            }
-
-            return value;
+            return MegaServiceEndpoints.ResolveApiBaseUrl(ApiBaseUrl, AllowInsecureTransport);
         }
 
         public string GetActivityWebSocketUri()
