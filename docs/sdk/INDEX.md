@@ -1,4 +1,4 @@
-# MobileCore SDK 2.1.0-beta.1
+# MobileCore SDK 2.1.0-beta.2
 
 Windows 10 UWP 原生开发包，最低版本为 10.0.10240.0，面向 Windows 10 Mobile 1511 和更高版本。支持 ARM32 与 x86 编译。旧版手机尚未实机验收，请先查阅[兼容性记录](../../docs/sdk/COMPATIBILITY.md)。
 

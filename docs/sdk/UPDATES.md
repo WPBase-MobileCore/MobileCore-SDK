@@ -13,6 +13,8 @@ if (update != null)
 
 `POST /api/v1/updates/check` 的顶层字段为 systemVersion、channel、可选 deviceId、可选 deviceFamily 和 installedPackages。数组元素含 identityName、version、architecture、systemVersion 和 publisher。协议解析器检查每个候选项，校验包名、发布者、当前版本、目标版本、通道、架构、系统上下限、应用 slug 与包 ID。按四段数字选择适用的最高版本。没有结果不代表设备能安装其他版本。服务端负责审核、撤回和灰度范围。
 
+从 2.1.0-beta.2 起，出现的 `format` 只接受 Appx、AppxBundle，外包 `signatureStatus` 只接受 Present、Verified，`sha256` 必须为 64 位十六进制文本，`size` 为正的 64 位整数。Present 表示含签名文件，仍须校验签名和信任链。显式撤回、归档或审核状态非 Approved 的候选会被跳过。旧服务器省略字段时仍可检查版本。空列表表示没有更新，客户端不会自行遍历历史接口绕过分批发布。重复的 JSON 属性名会使整次响应无效。
+
 系统版本可使用 `10240`、`10586.318`、`10.0.15254` 或完整的 `10.0.15254.603`。请求、最低版本结果统一输出四段版本。此规则适用于系统版本、设备系列最低版本及包支持的系统上下限。已安装和候选应用包的版本仍须严格采用四段十进制格式。
 
 设备系列可取 `Windows.Mobile`、`Windows.Desktop` 或 `Windows.Universal`。SDK 的系统包装从 `AnalyticsInfo.VersionInfo.DeviceFamily` 获取该值。直接调用协议方法时可在 `CreateRequest` 的 deviceId 后或 `Select` 的 channel 后添加 deviceFamily。原有重载仍保留。未传入系列，或历史包缺少非空 `package.targetDeviceFamilies` 数组时，按 `minSystemVersion` 判断。否则优先使用同系列声明的 `minVersion`，无专用声明时再查 `Windows.Universal`。不相符或最低要求过高时检查旧版候选。`maxVersionTested` 只表示测试范围，实际最高限值为 `maxSystemVersion`。Bundle 采用内包的 `version` 与 `latestVersion`，不以外层 `bundleVersion` 比较更新。

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "Legal and illegal vectors for the Mega declarative content protocol. The server tests execute these through ContentDefinitions and CardTemplateValidator.",
+  "description": "Legal and illegal vectors for the MobileCore declarative content protocol. The server tests execute these through ContentDefinitions and CardTemplateValidator.",
   "valid": [
     {
       "name": "text-and-stack",

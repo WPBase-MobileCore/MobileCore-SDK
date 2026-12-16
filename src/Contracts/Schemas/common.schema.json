@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://megaapp.local/contracts/v2/common.schema.json",
-  "title": "MegaApp v2 common types",
+  "title": "MobileCore v2 common types",
   "$defs": {
     "uuid": {
       "type": "string",

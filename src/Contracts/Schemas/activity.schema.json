@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://megaapp.local/contracts/v2/activity.schema.json",
-  "title": "MegaApp Presence and Activity contracts",
+  "title": "MobileCore Presence and Activity contracts",
   "$ref": "./common.schema.json",
   "$defs": {
     "presenceUpdate": {

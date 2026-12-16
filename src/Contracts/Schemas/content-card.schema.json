@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://megaapp.local/contracts/v2/content-card.schema.json",
-  "title": "MegaApp declarative card template and content resolver contracts",
+  "title": "MobileCore declarative card template and content resolver contracts",
   "$defs": {
     "binding": {
       "type": "string",

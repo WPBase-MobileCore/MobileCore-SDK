@@ -5,7 +5,8 @@ param(
     [string]$MsBuildPath,
     [switch]$SkipSample,
     [switch]$RunTests,
-    [switch]$UsePackagedDll
+    [switch]$UsePackagedDll,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$')][string]$Candidate
 )
 $ErrorActionPreference = 'Stop'
 Remove-Item Env:Version -ErrorAction SilentlyContinue
@@ -14,8 +15,8 @@ if (!$MsBuildPath) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path -LiteralPath $vswhere) {
         foreach ($root in (& $vswhere -products * -version '[15.0,16.0)' -property installationPath)) {
-            $candidate = Join-Path $root 'MSBuild\15.0\Bin\MSBuild.exe'
-            if (Test-Path -LiteralPath $candidate) { $MsBuildPath = $candidate; break }
+            $tool = Join-Path $root 'MSBuild\15.0\Bin\MSBuild.exe'
+            if (Test-Path -LiteralPath $tool) { $MsBuildPath = $tool; break }
         }
     }
     if (!$MsBuildPath) {
@@ -27,6 +28,7 @@ if (!$MsBuildPath -or !(Test-Path -LiteralPath $MsBuildPath)) {
     throw 'Set -MsBuildPath to the x86 VS2017 MSBuild.exe path or run from a VS2017 Developer Prompt.'
 }
 $artifact = Join-Path $repo 'artifacts\sdk'
+if ($Candidate) { $artifact = Join-Path $artifact $Candidate }
 New-Item -ItemType Directory -Path $artifact -Force | Out-Null
 $sdk = 'src\Clients\MegaApp.Sdk.Uwp\MegaApp.Sdk.Uwp.csproj'
 $sample = 'samples\MegaSdk.Sample\MegaSdk.Sample.csproj'
@@ -68,7 +70,7 @@ foreach ($platform in $Platforms) {
             $file = Get-Item -LiteralPath (Join-Path $folder "bin\$platform\Release\$name.dll")
             $identity = [Reflection.AssemblyName]::GetAssemblyName($file.FullName)
             if ($identity.Name -ne 'MegaApp.Sdk.Uwp' -or $identity.Version.ToString() -ne '0.0.0.0' -or
-                [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName).FileVersion -ne '2.1.0.1') {
+                [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName).FileVersion -ne '2.1.0.2') {
                 throw 'Unexpected compatibility assembly identity.'
             }
         }

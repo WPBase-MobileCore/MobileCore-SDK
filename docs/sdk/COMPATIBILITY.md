@@ -1,4 +1,4 @@
-# MobileCore SDK 2.1.0-beta.1 兼容性记录
+# MobileCore SDK 2.1.0-beta.2 兼容性记录
 
 截至 2026 年 12 月 17 日，完成 Windows 开发机上的构建、包检查和桌面协议测试。没有连接以下旧版手机或模拟器。10586 的基础功能运行仍是 1.0.0 生态发布前的验收项。
 
@@ -14,9 +14,9 @@
 
 | 工程 | ARM32 Release | x86 Release | 核对范围 |
 |---|---|---|---|
-| MegaApp.Sdk.Uwp | 通过 | 通过 | UAP 类库，架构匹配，程序集版本 0.0.0.0，文件版本 2.1.0.1 |
+| MegaApp.Sdk.Uwp | 通过 | 通过 | UAP 类库，架构匹配，程序集版本 0.0.0.0，文件版本 2.1.0.2 |
 | MegaSdk.Sample | 通过 | 通过 | .NET Native APPX，主程序与应用 DLL，Windows.Universal 最低 10.0.10240.0 |
-| MobileCore.Sdk.Tests | 桌面运行 | 桌面运行 | 71 项通过。链接同一组 C# 7.3 协议源码，使用 .NET 10 测试宿主 |
+| MobileCore.Sdk.Tests | 桌面运行 | 桌面运行 | 98 项通过。链接同一组 C# 7.3 协议源码，使用 .NET 10 测试宿主 |
 
 项目采用 VS2017 Build Tools 15.9、32 位 MSBuild、C# 7.3、TargetPlatformVersion 10.0.15063.0 和 TargetPlatformMinVersion 10.0.10240.0。SDK 类库由 UWP 宿主最终 AOT 编译。构建程序核对 `project.assets.json` 的 UAP 10.0.10240 还原目标，Microsoft.NETCore.UniversalWindowsPlatform 5.4.4、Microsoft.Net.Native.Compiler 1.7.1 和 Newtonsoft.Json 13.0.3。实际 JSON 资产来自 `lib/netstandard1.3`。传递包 NETStandard.Library 1.6.1 的包版本不表示采用该版本作为宿主目标框架。未选用 netstandard2.x 的编译或运行 DLL。
 

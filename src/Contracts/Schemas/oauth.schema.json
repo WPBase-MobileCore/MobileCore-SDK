@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://megaapp.local/contracts/v2/oauth.schema.json",
-  "title": "MegaApp OAuth2 public client contracts",
+  "title": "MobileCore OAuth2 public client contracts",
   "$ref": "./common.schema.json",
   "$defs": {
     "authorizationRequest": {

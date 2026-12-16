@@ -1,4 +1,4 @@
-# MegaApp v2 Contracts
+# MobileCore v2 Contracts
 
 This directory contains the R1 contract baseline for the open ecosystem APIs.
 

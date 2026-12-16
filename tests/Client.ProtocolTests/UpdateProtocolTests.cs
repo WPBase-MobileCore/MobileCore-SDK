@@ -198,6 +198,78 @@ namespace MegaApp.Client.Core.Tests
             }
         }
 
+        [Theory]
+        [InlineData("format", "'Xap'")]
+        [InlineData("format", "null")]
+        [InlineData("signatureStatus", "'Unsigned'")]
+        [InlineData("signatureStatus", "'Failed'")]
+        [InlineData("signatureStatus", "'Unverifiable'")]
+        [InlineData("signatureStatus", "null")]
+        [InlineData("size", "0")]
+        [InlineData("size", "-12")]
+        [InlineData("size", "1.5")]
+        [InlineData("size", "'1600'")]
+        [InlineData("size", "9223372036854775808")]
+        [InlineData("sha256", "null")]
+        [InlineData("sha256", "'abc'")]
+        [InlineData("sha256", "'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg'")]
+        [InlineData("publisher", "{}")]
+        [InlineData("id", "[]")]
+        [InlineData("version", "{}")]
+        public void MalformedNewerPackageDoesNotHideAnEligibleOlderOne(string key, string json)
+        {
+            var old = Release("2.0.0.0", "10586");
+            var next = Release("3.0.0.0", "10586");
+            next["package"][key] = JToken.Parse(json);
+            Assert.Null(Select(UpdateChannel.Stable, next));
+            Assert.Equal("2.0.0.0", Select(UpdateChannel.Stable, next, old).Version);
+        }
+
+        [Theory]
+        [InlineData("isWithdrawn", "true")]
+        [InlineData("isArchived", "true")]
+        [InlineData("isWithdrawn", "'false'")]
+        [InlineData("reviewStatus", "'Pending'")]
+        [InlineData("reviewStatus", "'Rejected'")]
+        [InlineData("withdrawnAtUtc", "'2026-12-01T00:00:00Z'")]
+        [InlineData("archivedAtUtc", "'2026-12-01T00:00:00Z'")]
+        public void HonoursExplicitReleaseAndPackageState(string key, string json)
+        {
+            var item = Release("2.0.0.0", "10586");
+            item[key] = JToken.Parse(json);
+            Assert.Null(Select(UpdateChannel.Stable, item));
+            item.Remove(key);
+            item["package"][key] = JToken.Parse(json);
+            Assert.Null(Select(UpdateChannel.Stable, item));
+        }
+
+        [Theory]
+        [InlineData("Appx", "Present")]
+        [InlineData("APPXBUNDLE", "Verified")]
+        public void AcceptsWellFormedDownloadMetadata(string format, string status)
+        {
+            var item = Release("2.0.0.0", "10586");
+            item["isArchived"] = false;
+            item["isWithdrawn"] = false;
+            item["withdrawnAtUtc"] = null;
+            item["reviewStatus"] = "Approved";
+            var package = item["package"];
+            package["format"] = format;
+            package["signatureStatus"] = status;
+            package["sha256"] = new string('A', 64);
+            package["size"] = 5000000000L;
+            if (format == "APPXBUNDLE") package["variantSignatureStatus"] = "Unsigned";
+            Assert.Equal("2.0.0.0", Select(UpdateChannel.Stable, item).Version);
+        }
+
+        [Fact]
+        public void EmptyResponsesStayEmptyAndAmbiguousKeysAreRejected()
+        {
+            Assert.Null(Select(UpdateChannel.Beta));
+            Assert.Throws<Newtonsoft.Json.JsonReaderException>(() =>
+                UpdateProtocol.Select("{'items':[],'items':[]}", Name, Installed, "arm", "10586", Publisher, UpdateChannel.Beta));
+        }
+
         [Fact]
         public void StoreLinksStayOnConfiguredHostsAndRejectMalformedSlugs()
         {
