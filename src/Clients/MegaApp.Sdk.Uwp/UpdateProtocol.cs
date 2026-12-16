@@ -36,6 +36,18 @@ namespace MegaApp.Sdk.Uwp
                 value.Minor <= 65535 && value.Build <= 65535 && value.Revision <= 65535 && value.ToString() == text;
         }
 
+        // Historical Store records used a five-digit Windows build, sometimes with
+        // a revision. Only OS fields accept these forms. Package versions stay strict.
+        private static bool ValidSystemVersion(string text, out Version value)
+        {
+            value = null;
+            if (string.IsNullOrEmpty(text) || text.Length > 16) return false;
+            var match = Regex.Match(text, @"\A(?:10\.0\.)?([1-9][0-9]{4})(?:\.(0|[1-9][0-9]{0,4}))?\z");
+            if (match.Success)
+                text = "10.0." + match.Groups[1].Value + "." + (match.Groups[2].Success ? match.Groups[2].Value : "0");
+            return text.StartsWith("10.0.", StringComparison.Ordinal) && ValidVersion(text, out value);
+        }
+
         internal static bool KnownDeviceFamily(string family) =>
             family == "Windows.Mobile" || family == "Windows.Desktop" || family == "Windows.Universal";
 
@@ -47,7 +59,8 @@ namespace MegaApp.Sdk.Uwp
             var targets = package["targetDeviceFamilies"];
             if (deviceFamily == null || targets == null || targets.Type == JTokenType.Null ||
                 (targets is JArray empty && empty.Count == 0))
-                return ValidVersion((string)package["minSystemVersion"], out minimum);
+                return package["minSystemVersion"]?.Type == JTokenType.String &&
+                    ValidSystemVersion((string)package["minSystemVersion"], out minimum);
             var families = targets as JArray;
             if (families == null) return false;
             JObject exact = null, universal = null;
@@ -68,7 +81,7 @@ namespace MegaApp.Sdk.Uwp
                 }
             }
             var match = exact ?? universal;
-            return match?["minVersion"]?.Type == JTokenType.String && ValidVersion((string)match["minVersion"], out minimum);
+            return match?["minVersion"]?.Type == JTokenType.String && ValidSystemVersion((string)match["minVersion"], out minimum);
         }
 
         public static string CreateRequest(string name, Version installed, string arch, string system,
@@ -81,10 +94,11 @@ namespace MegaApp.Sdk.Uwp
             if (deviceFamily != null && !KnownDeviceFamily(deviceFamily))
                 throw new ArgumentException("Unknown Windows device family.", nameof(deviceFamily));
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(publisher) ||
-                !ValidVersion(installed?.ToString(), out _) || !ValidVersion(system, out _) ||
+                !ValidVersion(installed?.ToString(), out _) || !ValidSystemVersion(system, out var os) ||
                 !new[] { "arm", "x86", "x64", "arm64", "neutral" }.Contains(arch, StringComparer.OrdinalIgnoreCase) ||
                 (channel != UpdateChannel.Stable && channel != UpdateChannel.Beta) || deviceId == Guid.Empty)
                 throw new ArgumentException("Invalid installed package or system version.");
+            system = os.ToString();
             var request = JObject.FromObject(new
             {
                 systemVersion = system, channel = channel.ToString(), deviceId,
@@ -106,8 +120,8 @@ namespace MegaApp.Sdk.Uwp
         {
             if (deviceFamily != null && !KnownDeviceFamily(deviceFamily))
                 throw new ArgumentException("Unknown Windows device family.", nameof(deviceFamily));
-            if (string.IsNullOrEmpty(json) || json.Length > 262144 || !ValidVersion(system, out var os) ||
-                string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(publisher) || installed == null ||
+            if (string.IsNullOrEmpty(json) || json.Length > 262144 || !ValidSystemVersion(system, out var os) ||
+                string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(publisher) || !ValidVersion(installed?.ToString(), out _) ||
                 string.IsNullOrWhiteSpace(arch) || (channel != UpdateChannel.Stable && channel != UpdateChannel.Beta))
                 throw new InvalidDataException("Incomplete update response.");
             var items = JObject.Parse(json)["items"] as JArray;
@@ -128,11 +142,13 @@ namespace MegaApp.Sdk.Uwp
                 if (!string.Equals(targetArch, (string)entry["architecture"], StringComparison.OrdinalIgnoreCase) ||
                     !(string.Equals(targetArch, arch, StringComparison.OrdinalIgnoreCase) ||
                       string.Equals(targetArch, "Neutral", StringComparison.OrdinalIgnoreCase))) continue;
-                var maxText = (string)package["maxSystemVersion"];
+                var maxToken = package["maxSystemVersion"];
+                if (maxToken != null && maxToken.Type != JTokenType.Null && maxToken.Type != JTokenType.String) continue;
+                var maxText = (string)maxToken;
                 if (!ValidVersion((string)entry["latestVersion"], out var latest) ||
                     (string)package["version"] != latest.ToString() || latest <= best ||
                     !TryMinimum(package, deviceFamily, out var minimum) || minimum > os ||
-                    (!string.IsNullOrEmpty(maxText) && (!ValidVersion(maxText, out var maximum) || maximum < os))) continue;
+                    (!string.IsNullOrEmpty(maxText) && (!ValidSystemVersion(maxText, out var maximum) || maximum < os))) continue;
                 var notes = (string)entry["releaseNotes"] ?? "";
                 best = latest;
                 selected = new UpdateResult
