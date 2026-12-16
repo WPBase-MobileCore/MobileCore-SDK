@@ -1,0 +1,140 @@
+# MobileCore SDK API 参考（v2）
+
+命名空间为 `MegaApp.Sdk.Uwp`。参数 `ct` 是 `CancellationToken`，具体重载见源码。
+
+新项目可使用 `MobileCoreClient`、`MobileCoreClientOptions` 与 `MobileCoreServiceEndpoints`；它们继承或委托现有 `Mega*` 实现。旧类型、程序集名和 DTO 名称保持兼容。详见 `MIGRATION-MOBILECORE.md`。
+
+## MobileCoreServiceEndpoints / MegaServiceEndpoints
+
+| 常量 / 方法 | 说明 |
+|---|---|
+| `ProductionApiBaseUrl` | 统一正式 API 入口：`https://api.mobilecore.win` |
+| `LegacyTestApiBaseUrl` | 旧测试实例地址：`https://103.236.91.136:6680`（自动迁移） |
+| `DevelopmentLoopbackBaseUrl` | 本地开发默认地址：`http://127.0.0.1:5312` |
+| `IsLegacyEndpoint(address)` | 判断是否为已退役的测试端口地址 |
+| `MigrateLegacyApiBaseUrl(address)` | 将旧测试端口地址归一化为 `ProductionApiBaseUrl` |
+| `ResolveApiBaseUrl(configured, allowInsecure)` | 解析并校验 SDK 请求基地址 |
+
+## MobileCoreClientOptions / MegaClientOptions
+
+| 属性 | 说明 |
+|---|---|
+| `ApiBaseUrl` | 默认 `MobileCoreServiceEndpoints.ProductionApiBaseUrl`（`https://api.mobilecore.win`）；仅在显式开发模式下允许回环 HTTP |
+| `ClientId` | 开发者平台签发的公开 app_id |
+| `RedirectUri` | 已注册的精确回调 |
+| `DeviceId` | 设备标识，用于多设备活动/在线状态 |
+| `ActivityWebSocketUri` | 可选；默认由 API 基地址派生 `wss://…/api/v2/activity/ws` |
+| `AllowInsecureTransport` | 仅供本地开发 |
+| `ActivityQueueCapacity` | 离线队列上限，默认 128 |
+
+`GetApiBase()`、`GetActivityWebSocketUri()`、`Validate()` 供宿主预检配置。
+
+## MobileCoreClient / MegaClient
+
+| 方法 | 说明 |
+|---|---|
+| `LaunchSignInAsync(scopes)` | 启动系统浏览器 OAuth + PKCE |
+| `CompleteSignInAsync(callback)` | 校验回调并保存 token |
+| `SignOutAsync()` | 撤销 token 与会话 |
+| `GetUserInfoAsync()` | 当前授权用户 |
+| `SetPresenceAsync(state, ttl, deviceId, ct)` | 在线/离开/忙碌/隐身 |
+| `GetOwnPresenceAsync(ct)` | 本人聚合在线状态 |
+| `GetPersonPresenceAsync(userId, ct)` | 他人状态；未共享返回 `unshared` |
+| `GetPrivacyAsync(ct)` | 全局共享开关 |
+| `UpdatePrivacyAsync(update, ct)` | 修改开关；关闭活动会清空队列 |
+| `DeleteHistoryAsync(appId, typeId, ct)` | 删除历史 |
+| `StartActivityAsync(request, queueIfOffline, ct)` | 开始实时活动 |
+| `UpdateActivityAsync(id, request, ct)` | 暂停/恢复/结束状态更新 |
+| `HeartbeatActivityAsync(id, request, ct)` | 续期，不写历史 |
+| `EndActivityAsync(id, ct)` | 结束 |
+| `PublishEventAsync(request, queueIfOffline, ct)` | 历史事件 |
+| `GetPeopleAsync(limit, ct)` | People 聚合 |
+| `GetTimelineAsync(appId, typeId, limit, cursor, ct)` | 全局时间线 |
+| `RegisterContentAsync(registration, ct)` | 注册内容/卡业务负载 |
+| `CreateShareAsync(request, ct)` | 创建 share_ref |
+| `ResolveShareAsync(shareRef, ct)` | 解析权威卡片/深链 |
+| `RevokeContentAsync(ref, ct)` | 撤销内容与全部旧分享 |
+| `RevokeShareAsync(shareRef, ct)` | 撤销单个分享 |
+| `GetCardTypeAsync(appId, cardTypeId, ct)` | 模板分发/缓存 |
+| `CreateActivityRealtimeClient()` | 配置好 token 刷新的实时客户端 |
+| `SendRawAsync(method, path, body, ct)` | 带自动刷新的一次性 API 调用 |
+
+`Queue` 属性是 `ActivityUploadQueue`；`OAuth` 暴露底层授权客户端。
+
+## DTO
+
+- `MegaContentRef`：`app_id, content_type_id, provider_content_id, owner_user_id?`
+- `MegaActivityStartRequest`：活动类型、幂等 `client_activity_id`、内容引用、时间、payload、设备
+- `MegaActivityUpdateRequest`：`state=active|paused|ended`、`occurred_at`、payload
+- `MegaActivityEventRequest`：类型、幂等 `client_event_id`、内容引用、发生时间
+- `MegaActivityResponse` / `MegaActivityEventResponse`
+- `MegaPrivacySettings`、`MegaPrivacySettingsUpdate`
+- `MegaPresenceResponse`、`MegaPresenceDevice`
+- `MegaContentRegistration`、`MegaCardAction`
+- `MegaShareCreateRequest`、`MegaShareRecord`
+- `MegaShareEnvelope`、`MegaCardEnvelope`、`MegaCardFallback`、`MegaShareDeepLink`
+- `MegaCardType`
+
+协议契约位于 `src/Contracts/Schemas`。
+
+## ActivityUploadQueue
+
+| 成员 | 说明 |
+|---|---|
+| `EnqueueAsync(method, path, body, clientOperationId, ct)` | 入队；超过容量丢弃最旧并触发 `Dropped` |
+| `FlushAsync(client, ct)` | 顺序发送；隐私/权限失败丢弃，瞬时失败保留 |
+| `ClearAsync(ct)` | 关闭共享时清空 |
+| `CountAsync(ct)` | 当前条数 |
+| `DroppedCount` / `Dropped` | 丢弃观测 |
+
+默认存储 `InMemoryActivityQueueStore` 可替换为 `ApplicationDataActivityQueueStore`
+或自定义 `IActivityQueueStore`。
+
+## ActivityRealtimeClient
+
+| 成员 | 说明 |
+|---|---|
+| `StartAsync()` / `StopAsync()` | 连接/停止自动重连 |
+| `RefreshAsync()` | 请求快照校准 |
+| `Feed` | `ActivityFeedState`：`Snapshot()`、`LastSequence`、`StreamId` |
+| `SnapshotReceived` | 完整替换 |
+| `DeltaReceived` | 增量 upsert/remove + seq |
+| `FeedChanged` | 单条变更 |
+| `UpToDateReceived` | 重放完成 |
+| `ErrorReceived` | 服务端错误/授权撤销 |
+| `StateChanged` | 连接状态 |
+
+## ShareEnvelope / MegaSystemShare
+
+- `ShareEnvelope.TryParse(json, out envelope)` 校验 `schema_version=2.0`、
+  `share_ref`、来源 app_id、fallback 与深链。
+- `MegaSystemShare.CreatePackage(envelope)` 生成 Windows `DataPackage`；
+  自定义格式为 `MegaApp.ShareEnvelope`。
+- 接收方必须先服务端解析 `share_ref`，不能信任来源 app_id 或 fallback。
+
+## 错误
+
+`MegaApiException`：`StatusCode`、`Code`、`IsAuthorizationFailure`、`IsTransient`。
+`OAuthClientException`：`Code`（`not_authenticated`、`invalid_redirect`、
+`browser_launch_failed` 等）。
+
+## 账户、偏好与更新
+
+| 方法 | 说明 |
+|---|---|
+| `client.Account.GetUri(page)` / `OpenAsync(page)` | 获取 HTTPS 地址或打开系统浏览器，参阅 [账号与 OAuth](OAUTH.md) |
+| `client.CreateSyncClientAsync(deviceName, store, allowedSettings, enableLibrary)` | 读取当前主体后创建同步实例，默认不启用应用库 |
+| `SyncClient.ReadAsync(ct)` | 本机设备 ID、游标、云端记录、待发队列及冲突 |
+| `QueueAsync(kind,key,value,ct,origin)` / `QueueBatchAsync(changes,ct)` | 本机入队，传入 null 值表示删除 |
+| `SynchronizeAsync(ct)` | 合并增量和服务器回执，详见[同步说明](SYNC.md) |
+| `ResolveAsync(mutationId,keepLocal,ct)` | 明确保留本机或云端值 |
+| `GetDevicesAsync(ct)` / `RevokeDeviceAsync(id,ct)` | 读取设备列表或撤销指定设备 |
+| `UpdateCheckService.CurrentAsync(channel,ct,deviceId,apiBaseUrl)` | 查询当前包的适用更新，详见[更新说明](UPDATES.md) |
+| `StoreLauncher.OpenAsync(slug,policy)` | 启动原生商店或网页 |
+| `UpdateProtocol.CreateRequest(...)` / `Select(...)` | 构造检查请求并按设备条件筛选版本 |
+
+## 兼容性
+
+- UWP 10240、C# 7.3、ARM32/x86，Release 宿主使用 .NET Native AOT。
+- 不暴露服务端内部实现、数据库或私钥。
+- 第一方应用与第三方应用使用同一公开 SDK/API。

@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/AppPackages/
+artifacts/
+.vs/
+*.pfx
+*.user
+lib/
+SHA256SUMS

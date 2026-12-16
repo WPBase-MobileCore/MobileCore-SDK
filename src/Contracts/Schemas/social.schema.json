@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/social.schema.json",
+  "title": "MegaApp Social v2 contracts",
+  "$ref": "./common.schema.json",
+  "$defs": {
+    "userSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "username", "nickname", "avatar_media_id"],
+      "properties": {
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nickname": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "avatar_media_id": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "repostReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["post_id", "author", "text", "media_ids", "deleted", "restricted"],
+      "properties": {
+        "post_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "author": { "anyOf": [{ "$ref": "#/$defs/userSummary" }, { "type": "null" }] },
+        "text": { "type": ["string", "null"], "maxLength": 5000 },
+        "media_ids": { "type": "array", "items": { "$ref": "./common.schema.json#/$defs/uuid" } },
+        "deleted": { "type": "boolean" },
+        "restricted": { "type": "boolean" }
+      }
+    },
+    "post": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["post_id", "author", "text", "visibility", "media_ids", "repost_of", "like_count", "comment_count", "liked_by_viewer", "created_at", "updated_at", "edited_at"],
+      "properties": {
+        "post_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "author": { "$ref": "#/$defs/userSummary" },
+        "text": { "type": "string", "maxLength": 5000 },
+        "visibility": { "type": "string", "enum": ["public", "friends", "self"] },
+        "media_ids": { "type": "array", "items": { "$ref": "./common.schema.json#/$defs/uuid" } },
+        "repost_of": { "anyOf": [{ "$ref": "#/$defs/repostReference" }, { "type": "null" }] },
+        "like_count": { "type": "integer", "minimum": 0 },
+        "comment_count": { "type": "integer", "minimum": 0 },
+        "liked_by_viewer": { "type": "boolean" },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "updated_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "edited_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "postPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor", "has_more", "refresh_cursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/post" } },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 2048 },
+        "has_more": { "type": "boolean" },
+        "refresh_cursor": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "createPostRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": ["string", "null"], "maxLength": 5000 },
+        "visibility": { "type": "string", "enum": ["public", "friends", "self"], "default": "public" },
+        "media_ids": { "type": ["array", "null"], "items": { "$ref": "./common.schema.json#/$defs/uuid" } }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "is_self", "is_following", "follows_you", "is_friend", "blocked_by_me", "blocked_by_them", "pending_request_direction"],
+      "properties": {
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "is_self": { "type": "boolean" },
+        "is_following": { "type": "boolean" },
+        "follows_you": { "type": "boolean" },
+        "is_friend": { "type": "boolean" },
+        "blocked_by_me": { "type": "boolean" },
+        "blocked_by_them": { "type": "boolean" },
+        "pending_request_direction": { "type": ["string", "null"], "enum": ["incoming", "outgoing", null] }
+      }
+    },
+    "userItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "username", "nickname", "avatar_media_id", "since"],
+      "properties": {
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nickname": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "avatar_media_id": { "type": ["string", "null"], "format": "uuid" },
+        "since": { "$ref": "./common.schema.json#/$defs/timestamp" }
+      }
+    },
+    "userPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/userItem" } },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "followState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["following"],
+      "properties": { "following": { "type": "boolean" } }
+    },
+    "blockState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blocked"],
+      "properties": { "blocked": { "type": "boolean" } }
+    },
+    "conversationMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "username", "nickname", "avatar_media_id", "role", "joined_at", "last_read_server_seq"],
+      "properties": {
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nickname": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "avatar_media_id": { "type": ["string", "null"], "format": "uuid" },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "joined_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "last_read_server_seq": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "lastMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_id", "sender_id", "kind", "body", "server_seq", "created_at", "is_recalled"],
+      "properties": {
+        "message_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "sender_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "kind": { "type": "string", "enum": ["text", "image", "file"] },
+        "body": { "type": ["string", "null"], "maxLength": 5000 },
+        "server_seq": { "type": "integer", "minimum": 1 },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "is_recalled": { "type": "boolean" }
+      }
+    },
+    "conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversation_id", "type", "title", "created_by", "members", "last_message", "unread_count", "created_at", "updated_at", "last_message_at", "last_activity_at"],
+      "properties": {
+        "conversation_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": ["string", "null"], "maxLength": 120 },
+        "created_by": { "$ref": "#/$defs/userSummary" },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/conversationMember" } },
+        "last_message": { "anyOf": [{ "$ref": "#/$defs/lastMessage" }, { "type": "null" }] },
+        "unread_count": { "type": "integer", "minimum": 0 },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "updated_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "last_message_at": { "type": ["string", "null"], "format": "date-time" },
+        "last_activity_at": { "$ref": "./common.schema.json#/$defs/timestamp" }
+      }
+    },
+    "conversationPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/conversation" } },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "createConversationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "member_ids"],
+      "properties": {
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": ["string", "null"], "maxLength": 120 },
+        "member_ids": { "type": "array", "maxItems": 99, "items": { "$ref": "./common.schema.json#/$defs/uuid" } }
+      }
+    },
+    "messageMedia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["media_id", "kind", "content_type", "file_name", "size_bytes", "width", "height", "url", "thumbnail_url"],
+      "properties": {
+        "media_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "kind": { "type": "string", "enum": ["image", "file"] },
+        "content_type": { "type": "string", "maxLength": 200 },
+        "file_name": { "type": ["string", "null"], "maxLength": 255 },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "width": { "type": ["integer", "null"], "minimum": 0 },
+        "height": { "type": ["integer", "null"], "minimum": 0 },
+        "url": { "type": "string", "maxLength": 2048 },
+        "thumbnail_url": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "replyPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_id", "sender_id", "kind", "body", "server_seq", "created_at", "is_recalled"],
+      "properties": {
+        "message_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "sender_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "kind": { "type": "string", "enum": ["text", "image", "file"] },
+        "body": { "type": ["string", "null"], "maxLength": 5000 },
+        "server_seq": { "type": "integer", "minimum": 1 },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "is_recalled": { "type": "boolean" }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_id", "conversation_id", "sender_id", "kind", "body", "media", "reply_to", "server_seq", "client_message_id", "created_at", "recalled_at", "is_recalled", "read_by_user_ids"],
+      "properties": {
+        "message_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "conversation_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "sender_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "kind": { "type": "string", "enum": ["text", "image", "file"] },
+        "body": { "type": ["string", "null"], "maxLength": 5000 },
+        "media": { "anyOf": [{ "$ref": "#/$defs/messageMedia" }, { "type": "null" }] },
+        "reply_to": { "anyOf": [{ "$ref": "#/$defs/replyPreview" }, { "type": "null" }] },
+        "server_seq": { "type": "integer", "minimum": 1 },
+        "client_message_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "recalled_at": { "type": ["string", "null"], "format": "date-time" },
+        "is_recalled": { "type": "boolean" },
+        "read_by_user_ids": { "type": "array", "items": { "$ref": "./common.schema.json#/$defs/uuid" } }
+      }
+    },
+    "messagePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor", "has_more"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/message" } },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 2048 },
+        "has_more": { "type": "boolean" }
+      }
+    },
+    "sendMessageRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["client_message_id", "kind"],
+      "properties": {
+        "client_message_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["text", "image", "file"] },
+        "body": { "type": ["string", "null"], "maxLength": 5000 },
+        "media_id": { "type": ["string", "null"], "format": "uuid" },
+        "reply_to_message_id": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "markReadRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "up_to_server_seq": { "type": ["integer", "null"], "minimum": 0 } }
+    },
+    "readReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversation_id", "user_id", "last_read_server_seq", "unread_count"],
+      "properties": {
+        "conversation_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "last_read_server_seq": { "type": "integer", "minimum": 0 },
+        "unread_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

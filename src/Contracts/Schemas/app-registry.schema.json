@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/app-registry.schema.json",
+  "title": "MegaApp app registry",
+  "$ref": "./common.schema.json",
+  "$defs": {
+    "appDefinitions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "appRegistrationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 32 },
+        "license": { "type": ["string", "null"], "maxLength": 200 },
+        "icon_url": { "type": ["string", "null"], "format": "uri", "maxLength": 2048 },
+        "callback_uris": { "type": "array", "maxItems": 20, "items": { "type": "string", "format": "uri", "maxLength": 2048 } },
+        "protocol_uris": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^[a-z][a-z0-9+.-]*://$", "maxLength": 64 } },
+        "scopes": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/scopeDefinition" } },
+        "definitions": { "$ref": "#/$defs/appDefinitions" }
+      }
+    },
+    "appRegistrationResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "name", "current_version", "status", "callback_uris", "protocol_uris", "scopes", "definitions", "created_at", "updated_at"],
+      "properties": {
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "current_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["draft", "active", "suspended", "revoked"] },
+        "license": { "type": ["string", "null"], "maxLength": 200 },
+        "icon_url": { "type": ["string", "null"], "format": "uri", "maxLength": 2048 },
+        "callback_uris": { "type": "array", "maxItems": 20, "items": { "type": "string", "format": "uri", "maxLength": 2048 } },
+        "protocol_uris": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^[a-z][a-z0-9+.-]*://$", "maxLength": 64 } },
+        "scopes": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/scopeDefinition" } },
+        "definitions": { "$ref": "#/$defs/appDefinitions" },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "updated_at": { "$ref": "./common.schema.json#/$defs/timestamp" }
+      }
+    },
+    "appVersionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "status"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["draft", "active", "deprecated", "revoked"] },
+        "definitions": { "$ref": "#/$defs/appDefinitions" }
+      }
+    },
+    "appVersionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "version", "status", "definitions", "created_at"],
+      "properties": {
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "status": { "type": "string", "enum": ["draft", "active", "deprecated", "revoked"] },
+        "definitions": { "$ref": "#/$defs/appDefinitions" },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" }
+      }
+    },
+    "scopeDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "required", "description"],
+      "properties": {
+        "scope": { "$ref": "common.schema.json#/$defs/scope" },
+        "required": { "type": "boolean", "default": false },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "activityTypeDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_type_id", "display_name", "payload_schema", "history_default_enabled"],
+      "properties": {
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "payload_schema": { "type": "object", "additionalProperties": true },
+        "history_default_enabled": { "type": "boolean", "const": false }
+      }
+    },
+    "contentTypeDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_type_id", "display_name", "payload_schema"],
+      "properties": {
+        "content_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "payload_schema": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "cardTypeDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["card_type_id", "display_name", "content_type_id", "schema", "template"],
+      "properties": {
+        "card_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "content_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "schema": { "type": "object", "additionalProperties": true },
+        "template": { "$ref": "./content-card.schema.json#/$defs/declarativeTemplate" }
+      }
+    },
+    "appRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "developer_id", "name", "version", "status", "scopes", "activity_types", "content_types", "card_types", "privacy"],
+      "properties": {
+        "app_id": { "type": "string", "readOnly": true, "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 },
+        "developer_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 32 },
+        "license": { "type": "string", "maxLength": 200 },
+        "icon_url": { "type": ["string", "null"], "format": "uri", "maxLength": 2048 },
+        "callback_uris": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "format": "uri", "maxLength": 2048 }
+        },
+        "protocol_uris": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9+.-]*://$", "maxLength": 64 }
+        },
+        "scopes": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/scopeDefinition" }
+        },
+        "activity_types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/activityTypeDefinition" }
+        },
+        "content_types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/contentTypeDefinition" }
+        },
+        "card_types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/cardTypeDefinition" }
+        },
+        "privacy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["activity_sharing_default", "history_sharing_default"],
+          "properties": {
+            "activity_sharing_default": { "type": "boolean", "const": false },
+            "history_sharing_default": { "type": "boolean", "const": false }
+          }
+        },
+        "status": { "type": "string", "enum": ["draft", "active", "suspended", "revoked"], "default": "draft" },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp", "readOnly": true },
+        "updated_at": { "$ref": "./common.schema.json#/$defs/timestamp", "readOnly": true }
+      }
+    },
+    "appVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "version", "status", "created_at"],
+      "properties": {
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "status": { "type": "string", "enum": ["draft", "active", "deprecated", "revoked"] },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" }
+      }
+    }
+  }
+}

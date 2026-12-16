@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/content-card.schema.json",
+  "title": "MegaApp declarative card template and content resolver contracts",
+  "$defs": {
+    "binding": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$"
+    },
+    "templateId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{0,95}$"
+    },
+    "templateVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "textNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "text" },
+        "field": { "$ref": "#/$defs/binding" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "style": { "type": "string", "enum": ["title", "subtitle", "body", "caption", "badge"], "default": "body" },
+        "max_lines": { "type": "integer", "minimum": 1, "maximum": 20 }
+      },
+      "anyOf": [{ "required": ["field"] }, { "required": ["text"] }]
+    },
+    "imageNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "image" },
+        "field": { "$ref": "#/$defs/binding" },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+        "style": { "type": "string", "maxLength": 32 },
+        "aspect": { "type": "string", "enum": ["square", "wide", "tall", "auto"], "default": "auto" }
+      },
+      "anyOf": [{ "required": ["field"] }, { "required": ["url"] }]
+    },
+    "badgeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "badge" },
+        "field": { "$ref": "#/$defs/binding" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "style": { "type": "string", "maxLength": 32 }
+      },
+      "anyOf": [{ "required": ["field"] }, { "required": ["text"] }]
+    },
+    "progressNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "progress" },
+        "field": { "$ref": "#/$defs/binding" },
+        "value_field": { "$ref": "#/$defs/binding" },
+        "max": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "style": { "type": "string", "maxLength": 32 }
+      },
+      "anyOf": [{ "required": ["field"] }, { "required": ["value_field"] }]
+    },
+    "actionNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action_id"],
+      "properties": {
+        "type": { "const": "action" },
+        "action_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "label_field": { "$ref": "#/$defs/binding" },
+        "style": { "type": "string", "enum": ["primary", "secondary", "link"], "default": "secondary" }
+      }
+    },
+    "node": {
+      "oneOf": [
+        { "$ref": "#/$defs/textNode" },
+        { "$ref": "#/$defs/imageNode" },
+        { "$ref": "#/$defs/badgeNode" },
+        { "$ref": "#/$defs/progressNode" },
+        { "$ref": "#/$defs/actionNode" },
+        { "$ref": "#/$defs/stackNode" },
+        { "$ref": "#/$defs/gridNode" }
+      ]
+    },
+    "stackNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "children"],
+      "properties": {
+        "type": { "const": "stack" },
+        "direction": { "type": "string", "enum": ["vertical", "horizontal"], "default": "vertical" },
+        "style": { "type": "string", "maxLength": 32 },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    },
+    "gridNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "children"],
+      "properties": {
+        "type": { "const": "grid" },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_id", "version", "nodes"],
+      "properties": {
+        "template_id": { "$ref": "#/$defs/templateId" },
+        "version": { "$ref": "#/$defs/templateVersion" },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    },
+    "templateEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "card_type_id", "content_type_id", "display_name", "template_version", "template_hash", "template", "cache_ttl_seconds"],
+      "properties": {
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "icon_url": { "type": ["string", "null"], "maxLength": 2048 },
+        "card_type_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,95}$" },
+        "content_type_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,95}$" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "template_version": { "$ref": "#/$defs/templateVersion" },
+        "template_hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "template": { "$ref": "#/$defs/template" },
+        "cache_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 }
+      }
+    },
+    "cardFallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "source_app_id", "available"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "source_app_id": { "type": "string" },
+        "available": { "type": "boolean" },
+        "url": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "shareDeepLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "app_name", "protocol_uris", "uri"],
+      "properties": {
+        "app_id": { "type": "string" },
+        "app_name": { "type": "string" },
+        "icon_url": { "type": ["string", "null"] },
+        "protocol_uris": { "type": "array", "items": { "type": "string" } },
+        "uri": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "cardEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "app_id", "card_type_id", "template_version", "template_hash", "content_ref", "payload", "fallback_title", "actions", "issued_at"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "2.1" },
+        "app_id": { "type": "string" },
+        "card_type_id": { "type": "string" },
+        "template_version": { "$ref": "#/$defs/templateVersion" },
+        "template_hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "payload": { "type": "object" },
+        "fallback_title": { "type": "string" },
+        "fallback_url": { "type": ["string", "null"] },
+        "actions": { "type": "array", "maxItems": 8, "items": { "$ref": "./common.schema.json#/$defs/deepLinkAction" } },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "expires_at": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "x-server-invariants": [
+        "on write, envelope.app_id equals the access token app_id",
+        "envelope.app_id equals content_ref.app_id",
+        "card_type_id belongs to envelope.app_id in the registry",
+        "payload is validated against the registered card type schema"
+      ]
+    }
+  },
+  "type": "object",
+  "required": ["template_version", "template"],
+  "properties": {
+    "template_version": { "$ref": "#/$defs/templateVersion" },
+    "template": { "$ref": "#/$defs/template" }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "template_id": "acme.article.default",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "type": "stack",
+      "direction": "vertical",
+      "children": [
+        { "type": "text", "field": "title", "style": "title", "max_lines": 2 },
+        { "type": "text", "field": "summary", "style": "body", "max_lines": 3 },
+        { "type": "badge", "field": "category" },
+        { "type": "action", "action_id": "open", "label_field": "title", "style": "primary" }
+      ]
+    }
+  ]
+}

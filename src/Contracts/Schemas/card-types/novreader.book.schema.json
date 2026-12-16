@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/card-types/novreader.book.schema.json",
+  "title": "NovReader book card payload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["book_id", "title", "author"],
+  "properties": {
+    "book_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "author": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "cover_url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+    "quote": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "quote_selected_by_user": { "type": "boolean", "const": true }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["quote"] },
+      "then": { "required": ["quote_selected_by_user"] }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+  <!-- Desktop tests compile the portable SDK sources. The UWP host has no .NET 10 dependency. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\AccountCenter.cs" Link="Sdk\AccountCenter.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreServiceEndpoints.cs" Link="Sdk\MobileCoreServiceEndpoints.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreClientOptions.cs" Link="Sdk\MobileCoreClientOptions.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreClient.cs" Link="Sdk\MobileCoreClient.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaApiModels.cs" Link="Sdk\MegaApiModels.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaClient.cs" Link="Sdk\MegaClient.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ActivityUploadQueue.cs" Link="Sdk\ActivityUploadQueue.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\UpdateProtocol.cs" Link="Sdk\UpdateProtocol.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\SyncClient.cs" Link="Sdk\SyncClient.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\OAuthPkce.cs" Link="Sdk\OAuthPkce.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaServiceEndpoints.cs" Link="Sdk\MegaServiceEndpoints.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaClientOptions.cs" Link="Sdk\MegaClientOptions.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\OAuthModels.cs" Link="Sdk\OAuthModels.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\OAuthClient.cs" Link="Sdk\OAuthClient.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\IOAuthHttpTransport.cs" Link="Sdk\IOAuthHttpTransport.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\IOAuthBrowserLauncher.cs" Link="Sdk\IOAuthBrowserLauncher.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\IOAuthTokenStore.cs" Link="Sdk\IOAuthTokenStore.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\IOAuthAuthorizationStore.cs" Link="Sdk\IOAuthAuthorizationStore.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\DeepLinkValidator.cs" Link="Sdk\DeepLinkValidator.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ActivityRealtimeModels.cs" Link="Sdk\ActivityRealtimeModels.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ShareEnvelope.cs" Link="Sdk\ShareEnvelope.cs" />
+    <Compile Include="..\OAuthSdkTests.cs" Link="OAuthSdkTests.cs" />
+    <Compile Include="..\SyncClientTests.cs" Link="SyncClientTests.cs" />
+    <Compile Include="..\DeepLinkValidatorTests.cs" Link="DeepLinkValidatorTests.cs" />
+    <Compile Include="..\ActivityRealtimeProtocolTests.cs" Link="ActivityRealtimeProtocolTests.cs" />
+    <Compile Include="..\ShareEnvelopeTests.cs" Link="ShareEnvelopeTests.cs" />
+    <Compile Include="..\UpdateProtocolTests.cs" Link="UpdateProtocolTests.cs" />
+    <Compile Include="..\MobileCoreClientTests.cs" Link="MobileCoreClientTests.cs" />
+  </ItemGroup>
+</Project>

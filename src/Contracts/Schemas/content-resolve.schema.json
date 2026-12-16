@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/content-resolve.schema.json",
+  "title": "MegaApp content resolve response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["available", "card", "fallback"],
+  "properties": {
+    "available": { "type": "boolean" },
+    "card": {
+      "oneOf": [
+        { "$ref": "./content-card.schema.json#/$defs/cardEnvelope" },
+        { "type": "null" }
+      ]
+    },
+    "fallback": { "$ref": "./content-card.schema.json#/$defs/cardFallback" },
+    "template": { "oneOf": [
+      { "$ref": "./content-card.schema.json#/$defs/template" },
+      { "type": "null" }
+    ] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "available": { "const": true } }, "required": ["available"] },
+      "then": { "properties": { "card": { "$ref": "./content-card.schema.json#/$defs/cardEnvelope" } } }
+    },
+    {
+      "if": { "properties": { "available": { "const": false } }, "required": ["available"] },
+      "then": { "properties": { "card": { "type": "null" }, "template": { "type": "null" } } }
+    }
+  ],
+  "x-server-invariants": [
+    "on write, card.app_id equals the access token app_id",
+    "card.content_ref.app_id equals card.app_id",
+    "card_type_id belongs to card.app_id in the registry",
+    "unavailable responses never contain a card payload"
+  ]
+}

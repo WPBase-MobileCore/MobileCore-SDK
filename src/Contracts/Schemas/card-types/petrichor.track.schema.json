@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/card-types/petrichor.track.schema.json",
+  "title": "Petrichor track card payload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["track_id", "title", "artist", "album", "duration_ms"],
+  "properties": {
+    "track_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "artist": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "album": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "duration_ms": { "type": "integer", "minimum": 0, "maximum": 86400000 },
+    "artwork_url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 }
+  }
+}

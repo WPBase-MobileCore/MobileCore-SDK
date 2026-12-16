@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/share.schema.json",
+  "title": "MegaApp share contracts",
+  "$ref": "./common.schema.json",
+  "$defs": {
+    "shareCreateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_ref", "card_type_id", "channel"],
+      "properties": {
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "card_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "channel": { "type": "string", "enum": ["post", "dm", "system"] },
+        "recipient_user_ids": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "./common.schema.json#/$defs/uuid" }
+        },
+        "message": { "type": "string", "maxLength": 2000 },
+        "actions": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "./common.schema.json#/$defs/deepLinkAction" }
+        }
+      },
+      "description": "The server derives the sharing user and source app from the access token. recipient_user_ids is required only for DM and forbidden for public post/system share."
+    },
+    "shareRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["share_ref", "owner_user_id", "app_id", "content_ref", "card_type_id", "channel", "audience", "created_at", "revoked_at"],
+      "properties": {
+        "share_ref": { "type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$" },
+        "owner_user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "card_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "channel": { "type": "string", "enum": ["post", "dm", "system"] },
+        "audience": { "$ref": "./common.schema.json#/$defs/audience" },
+        "created_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "revoked_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "systemShareEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "share_ref", "source_app_id", "fallback_title"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "2.0" },
+        "share_ref": { "type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$" },
+        "source_app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "fallback_title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fallback_url": { "type": ["string", "null"], "format": "uri", "maxLength": 2048 }
+      },
+      "description": "Placed in a DataPackage custom format. The Share Target treats source_app_id as untrusted display metadata and resolves authority from share_ref on the server."
+    },
+    "shareResolveResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "share", "card"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "share": { "$ref": "#/$defs/shareRecord" },
+        "card": { "oneOf": [
+          { "$ref": "./content-card.schema.json#/$defs/cardEnvelope" },
+          { "type": "null" }
+        ] },
+        "fallback": { "$ref": "./content-card.schema.json#/$defs/cardFallback" },
+        "deep_link": { "$ref": "./content-card.schema.json#/$defs/shareDeepLink" },
+        "template": { "oneOf": [
+          { "$ref": "./content-card.schema.json#/$defs/template" },
+          { "type": "null" }
+        ] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "available": { "const": true } }, "required": ["available"] },
+          "then": { "properties": { "card": { "$ref": "./content-card.schema.json#/$defs/cardEnvelope" } } }
+        },
+        {
+          "if": { "properties": { "available": { "const": false } }, "required": ["available"] },
+          "then": { "properties": { "card": { "type": "null" }, "template": { "type": "null" } } }
+        }
+      ]
+    }
+  }
+}

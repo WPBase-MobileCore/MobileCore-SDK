@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/activity.schema.json",
+  "title": "MegaApp Presence and Activity contracts",
+  "$ref": "./common.schema.json",
+  "$defs": {
+    "presenceUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "ttl_seconds"],
+      "properties": {
+        "state": { "type": "string", "enum": ["online", "away", "busy", "invisible"] },
+        "ttl_seconds": { "type": "integer", "minimum": 15, "maximum": 300, "default": 60 }
+      },
+      "description": "Server derives user and app from the access token and applies the user's presence visibility. Offline is server-derived and cannot be submitted."
+    },
+    "presence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "state", "visible", "expires_at"],
+      "properties": {
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "state": { "type": "string", "enum": ["online", "offline", "away", "busy", "invisible"] },
+        "visible": { "type": "boolean", "default": false },
+        "expires_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "liveActivityStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_type_id", "client_activity_id", "content_ref", "started_at", "payload"],
+      "properties": {
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "client_activity_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "started_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "payload": { "type": "object", "additionalProperties": true, "maxProperties": 64 },
+        "device_id": { "type": "string", "maxLength": 128 }
+      },
+      "description": "User and app are derived from the token. The server rejects the request unless realtime activity consent is granted for this app/type/audience."
+    },
+    "liveActivityUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "occurred_at"],
+      "properties": {
+        "state": { "type": "string", "enum": ["active", "paused", "ended"] },
+        "occurred_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "payload": { "type": "object", "additionalProperties": true, "maxProperties": 64 }
+      }
+    },
+    "activityEventCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_type_id", "client_event_id", "content_ref", "occurred_at", "payload"],
+      "properties": {
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "client_event_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "occurred_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "payload": { "type": "object", "additionalProperties": true, "maxProperties": 64 },
+        "device_id": { "type": "string", "maxLength": 128 }
+      },
+      "description": "User and app are derived from the token. The server rejects the request unless historical activity consent is granted."
+    },
+    "liveActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_id", "user_id", "app_id", "activity_type_id", "content_ref", "state", "started_at", "updated_at", "expires_at", "audience"],
+      "properties": {
+        "activity_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "state": { "type": "string", "enum": ["active", "paused", "ended", "expired"] },
+        "started_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "updated_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "expires_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "audience": { "$ref": "./common.schema.json#/$defs/audience" },
+        "payload": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "activityEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "user_id", "app_id", "activity_type_id", "content_ref", "occurred_at", "audience", "payload"],
+      "properties": {
+        "event_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "occurred_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "audience": { "$ref": "./common.schema.json#/$defs/audience" },
+        "payload": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "activityTimelineItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "user_id", "app_id", "activity_type_id", "content_ref", "occurred_at", "audience"],
+      "properties": {
+        "id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "kind": { "type": "string", "enum": ["live", "event"] },
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "content_ref": { "$ref": "./common.schema.json#/$defs/contentRef" },
+        "occurred_at": { "$ref": "./common.schema.json#/$defs/timestamp" },
+        "audience": { "$ref": "./common.schema.json#/$defs/audience" },
+        "state": { "type": ["string", "null"], "enum": ["active", "paused", "ended", "expired", null] },
+        "payload": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

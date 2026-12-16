@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/common.schema.json",
+  "title": "MegaApp v2 common types",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "profile.read",
+        "social.read",
+        "presence.write",
+        "activity.write",
+        "activity.read",
+        "content.share",
+        "offline_access"
+      ]
+    },
+    "audience": {
+      "type": "string",
+      "enum": ["self", "friends", "public"],
+      "default": "self"
+    },
+    "consentState": {
+      "type": "string",
+      "enum": ["pending", "granted", "denied", "revoked"],
+      "default": "pending"
+    },
+    "contentRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "content_type_id", "provider_content_id"],
+      "properties": {
+        "app_id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "content_type_id": { "type": "string", "minLength": 3, "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "provider_content_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "owner_user_id": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "deepLinkAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action_id", "label", "uri"],
+      "properties": {
+        "action_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "uri": { "type": "string", "format": "uri", "pattern": "^(?!.*\\.\\.)(?!.*@)[a-z][a-z0-9+.-]*://", "maxLength": 2048 },
+        "requires_installed_app": { "type": "boolean", "default": true }
+      }
+    },
+    "cursorPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "type": "object" } },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 2048 }
+      }
+    },
+    "problem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "status", "code", "traceId", "timestamp"],
+      "properties": {
+        "type": { "type": "string", "format": "uri-reference" },
+        "title": { "type": "string", "maxLength": 200 },
+        "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+        "detail": { "type": "string", "maxLength": 2000 },
+        "instance": { "type": "string", "format": "uri-reference" },
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "traceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 500 }
+          }
+        }
+      }
+    }
+  }
+}

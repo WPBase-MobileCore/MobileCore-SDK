@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0",
+  "description": "Legal and illegal vectors for the Mega declarative content protocol. The server tests execute these through ContentDefinitions and CardTemplateValidator.",
+  "valid": [
+    {
+      "name": "text-and-stack",
+      "template": {
+        "template_id": "acme.text.default",
+        "version": "1.0.0",
+        "nodes": [
+          {
+            "type": "stack",
+            "children": [
+              { "type": "text", "field": "title", "style": "title" },
+              { "type": "badge", "text": "NEW" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "image-grid-progress-action",
+      "template": {
+        "template_id": "acme.mixed.default",
+        "version": "2.1.0",
+        "nodes": [
+          { "type": "image", "url": "https://cdn.example.test/cover.jpg", "aspect": "wide" },
+          {
+            "type": "grid",
+            "columns": 2,
+            "children": [
+              { "type": "progress", "value_field": "progress", "max": 100 },
+              { "type": "action", "action_id": "open", "label_field": "title" }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "xaml-node",
+      "reason": "executable markup is not a declarative node",
+      "template": {
+        "template_id": "acme.bad.xaml",
+        "version": "1.0.0",
+        "nodes": [{ "type": "xaml", "source": "<Button />" }]
+      }
+    },
+    {
+      "name": "html-node",
+      "reason": "HTML is not a declarative node",
+      "template": {
+        "template_id": "acme.bad.html",
+        "version": "1.0.0",
+        "nodes": [{ "type": "html", "text": "<script>alert(1)</script>" }]
+      }
+    },
+    {
+      "name": "unknown-property",
+      "reason": "unknown properties are rejected",
+      "template": {
+        "template_id": "acme.bad.extra",
+        "version": "1.0.0",
+        "nodes": [{ "type": "text", "field": "title", "on_click": "javascript:alert(1)" }]
+      }
+    },
+    {
+      "name": "javascript-url",
+      "reason": "literal image URLs must be HTTPS",
+      "template": {
+        "template_id": "acme.bad.url",
+        "version": "1.0.0",
+        "nodes": [{ "type": "image", "url": "javascript:alert(1)" }]
+      }
+    },
+    {
+      "name": "too-deep",
+      "reason": "recursive nesting is bounded",
+      "template": {
+        "template_id": "acme.bad.deep",
+        "version": "1.0.0",
+        "nodes": [
+          {
+            "type": "stack",
+            "children": [
+              {
+                "type": "stack",
+                "children": [
+                  {
+                    "type": "stack",
+                    "children": [
+                      {
+                        "type": "stack",
+                        "children": [
+                          {
+                            "type": "stack",
+                            "children": [
+                              {
+                                "type": "stack",
+                                "children": [
+                                  {
+                                    "type": "stack",
+                                    "children": [
+                                      {
+                                        "type": "stack",
+                                        "children": [
+                                          { "type": "text", "field": "title" }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "payload_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title"],
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "progress": { "type": "integer", "minimum": 0, "maximum": 100 }
+    }
+  },
+  "valid_payloads": [
+    { "title": "Hello", "progress": 50 }
+  ],
+  "invalid_payloads": [
+    { "title": "Hello", "cookie": "secret" },
+    { "progress": 50 },
+    { "title": "Hello", "progress": 101 }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "MobileCore SDK",
+  "version": "2.1.0-beta.1",
+  "assembly": "MegaApp.Sdk.Uwp",
+  "minVersion": "10.0.10240.0",
+  "sdk": "10.0.15063.0",
+  "language": "C# 7.3",
+  "platforms": [
+    "ARM",
+    "x86"
+  ],
+  "sourceOnly": true,
+  "testedOnPhone": false
+}

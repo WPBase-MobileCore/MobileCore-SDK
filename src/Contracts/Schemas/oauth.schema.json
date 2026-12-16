@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://megaapp.local/contracts/v2/oauth.schema.json",
+  "title": "MegaApp OAuth2 public client contracts",
+  "$ref": "./common.schema.json",
+  "$defs": {
+    "authorizationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "scope"],
+      "properties": {
+        "response_type": { "type": "string", "const": "code" },
+        "client_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 },
+        "redirect_uri": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "state": { "type": "string", "minLength": 32, "maxLength": 256 },
+        "code_challenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "code_challenge_method": { "type": "string", "const": "S256" },
+        "scope": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    },
+    "tokenRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grant_type", "code", "redirect_uri", "code_verifier", "client_id"],
+      "properties": {
+        "grant_type": { "type": "string", "const": "authorization_code" },
+        "code": { "type": "string", "minLength": 32, "maxLength": 512 },
+        "redirect_uri": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "code_verifier": { "type": "string", "minLength": 43, "maxLength": 128, "pattern": "^[A-Za-z0-9._~-]+$" },
+        "client_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 }
+      }
+    },
+    "refreshRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grant_type", "refresh_token", "client_id"],
+      "properties": {
+        "grant_type": { "type": "string", "const": "refresh_token" },
+        "refresh_token": { "type": "string", "minLength": 32, "maxLength": 4096 },
+        "client_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 }
+      }
+    },
+    "revokeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "client_id"],
+      "properties": {
+        "token": { "type": "string", "minLength": 32, "maxLength": 4096 },
+        "client_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 },
+        "token_type_hint": { "type": "string", "enum": ["access_token", "refresh_token"] }
+      }
+    },
+    "tokenResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["access_token", "token_type", "expires_in", "scope", "consent_id"],
+      "properties": {
+        "access_token": { "type": "string", "minLength": 32, "maxLength": 4096 },
+        "token_type": { "type": "string", "const": "Bearer" },
+        "expires_in": { "type": "integer", "minimum": 60, "maximum": 900 },
+        "refresh_token": { "type": ["string", "null"], "minLength": 32, "maxLength": 4096 },
+        "scope": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "consent_id": { "$ref": "./common.schema.json#/$defs/uuid" }
+      }
+    },
+    "activityConsentChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_type_id", "realtime_enabled", "history_enabled", "audience"],
+      "properties": {
+        "activity_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
+        "realtime_enabled": { "type": "boolean", "default": false },
+        "history_enabled": { "type": "boolean", "default": false },
+        "audience": { "$ref": "./common.schema.json#/$defs/audience" }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consent_id", "app_id", "user_id", "scopes", "activity_choices", "state", "granted_at", "revoked_at"],
+      "properties": {
+        "consent_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "app_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "user_id": { "$ref": "./common.schema.json#/$defs/uuid" },
+        "scopes": { "type": "array", "items": { "$ref": "./common.schema.json#/$defs/scope" } },
+        "activity_choices": { "type": "array", "items": { "$ref": "#/$defs/activityConsentChoice" } },
+        "state": { "$ref": "./common.schema.json#/$defs/consentState" },
+        "granted_at": { "type": ["string", "null"], "format": "date-time" },
+        "revoked_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}
