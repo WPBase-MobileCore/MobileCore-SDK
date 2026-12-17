@@ -16,7 +16,10 @@ namespace MegaSdk.Sample
 
         protected override async void OnLaunched(LaunchActivatedEventArgs e)
         {
+            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent(
+                "Windows.ApplicationModel.Activation.LaunchActivatedEventArgs", "PrelaunchActivated") && e.PrelaunchActivated) return;
             var page = EnsurePage();
+            page.ShowSetup();
             try
             {
                 UserId = (await MobileCore.GetUserInfoAsync()).Subject;
@@ -60,6 +63,7 @@ namespace MegaSdk.Sample
             var page = EnsurePage();
             if (!OAuthPkce.IsMatchingRedirect(protocol.Uri, AppSettings.RedirectUri))
             {
+                page.DismissForLink();
                 page.ShowStatus(protocol.Uri.Host == "article" && protocol.Uri.AbsolutePath == "/1"
                     ? "已通过深链打开示例文章。" : "不支持此深链。");
                 return;
@@ -69,6 +73,7 @@ namespace MegaSdk.Sample
                 await MobileCore.CompleteSignInAsync(protocol.Uri);
                 UserId = (await MobileCore.GetUserInfoAsync()).Subject;
                 page.ShowStatus("登录成功。");
+                await page.AfterSignInAsync();
             }
             catch (Exception) { page.ShowStatus("授权未完成，请重新登录。"); }
         }

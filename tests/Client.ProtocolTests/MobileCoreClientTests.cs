@@ -120,11 +120,14 @@ namespace MegaApp.Client.Core.Tests
         {
             public int RefreshCount;
             public string Reject;
+            public Func<string, string, MegaApiResponse> Sharing;
             public bool Offline;
             public readonly List<string> Requests = new List<string>();
             public async Task<MegaApiResponse> SendAsync(string method, string url, string token, string json, CancellationToken ct)
             {
                 Requests.Add(url);
+                if (Sharing != null && url.EndsWith("/api/v2/activity/privacy/app", StringComparison.Ordinal))
+                    return Sharing(method, json);
                 if (Offline) throw new System.Net.Http.HttpRequestException("offline");
                 if (url.EndsWith("/token", StringComparison.Ordinal))
                 {
@@ -143,6 +146,86 @@ namespace MegaApp.Client.Core.Tests
             {
                 ClientId = "sample", RedirectUri = "sample://auth/callback", ActivityQueueCapacity = capacity
             }, transport, tokens, new Browser());
+
+        [Theory]
+        [InlineData(null, SetupReason.FirstRun)]
+        [InlineData("bad", SetupReason.FirstRun)]
+        [InlineData("1.0.0.9", SetupReason.Upgrade)]
+        [InlineData("1.0.0.10", SetupReason.None)]
+        [InlineData("1.0.0.11", SetupReason.None)]
+        public void SetupIsLocalVersionedAndCanReopen(string previous, SetupReason outcome)
+        {
+            var current = "1.0.0.10";
+            Assert.Equal(outcome, SetupVersion.Reason(current, previous));
+            var marked = SetupVersion.Mark(current, previous);
+            Assert.Equal(SetupReason.None, SetupVersion.Reason(current, marked));
+            Assert.Equal(SetupReason.Settings, SetupVersion.Reason(current, marked, true));
+            Assert.Equal(SetupReason.Upgrade, SetupVersion.Reason("1.0.1.0", marked));
+            Assert.Throws<ArgumentException>(() => SetupVersion.Reason("1.0", previous));
+            Assert.Throws<ArgumentException>(() => SetupVersion.Reason("1.0.65536.0", previous));
+        }
+
+        [Fact]
+        public async Task SharingUsesCurrentGrantAndRejectsStaleChanges()
+        {
+            var state = new JObject {
+                ["app_id"] = "sample", ["revision"] = "first", ["presence_enabled"] = true,
+                ["account"] = new JObject {
+                    ["user_id"] = Guid.NewGuid(), ["activity_sharing_enabled"] = true,
+                    ["history_sharing_enabled"] = false, ["presence_sharing_enabled"] = true
+                },
+                ["activity_choices"] = new JArray(new JObject {
+                    ["activity_type_id"] = "sample.track", ["realtime_enabled"] = true,
+                    ["history_enabled"] = true, ["audience"] = "self"
+                })
+            };
+            int changes = 0;
+            var transport = new Transport { Sharing = (method, json) =>
+            {
+                if (method == "PATCH")
+                {
+                    changes++;
+                    var patch = JObject.Parse(json);
+                    if (patch.Value<string>("revision") != state.Value<string>("revision"))
+                        return new MegaApiResponse(409, "{}");
+                    Assert.Equal(3, patch.Count);
+                    Assert.Equal("sample.track", patch.Value<string>("activity_type_id"));
+                    Assert.False(patch.Value<bool>("realtime_enabled"));
+                    Assert.Null(patch["audience"]);
+                    state["revision"] = "next";
+                    state["activity_choices"][0]["realtime_enabled"] = false;
+                }
+                else { Assert.Equal("GET", method); Assert.Null(json); }
+                return new MegaApiResponse(200, state.ToString());
+            }};
+            using (var client = Create(new MemoryTokens(), transport))
+            {
+                var initial = await client.GetAppSharingAsync(CancellationToken.None);
+                Assert.True(initial.CanPublishPresence);
+                Assert.True(initial.CanPublishLive("sample.track"));
+                Assert.False(initial.CanPublishHistory("sample.track"));
+                Assert.False(initial.CanPublishLive("other"));
+                await Assert.ThrowsAsync<ArgumentException>(() => client.UpdateAppSharingAsync(initial));
+                await Assert.ThrowsAsync<ArgumentException>(() => client.UpdateAppSharingAsync(initial, "unknown", true));
+                var saved = await client.UpdateAppSharingAsync(initial, "sample.track", false);
+                Assert.False(saved.CanPublishLive("sample.track"));
+                Assert.Equal("next", saved.Revision);
+                var error = await Assert.ThrowsAsync<MegaApiException>(() => client.UpdateAppSharingAsync(initial, "sample.track", true));
+                Assert.Equal(409, error.StatusCode);
+                Assert.Equal(2, changes);
+                state["account"]["history_sharing_enabled"] = true;
+                var history = await client.GetAppSharingAsync(CancellationToken.None);
+                Assert.True(history.CanPublishHistory("sample.track"));
+                Assert.False(history.CanPublishLive("sample.track"));
+                state["account"]["activity_sharing_enabled"] = false;
+                var blocked = await client.GetAppSharingAsync(CancellationToken.None);
+                Assert.False(blocked.CanPublishHistory("sample.track"));
+                Assert.False(blocked.CanPublishLive("sample.track"));
+                Assert.True(blocked.CanPublishPresence);
+                state["app_id"] = "other";
+                await Assert.ThrowsAsync<Newtonsoft.Json.JsonSerializationException>(() => client.GetAppSharingAsync(CancellationToken.None));
+            }
+        }
 
         [Theory]
         [InlineData(AccountPage.Register, "/account/register")]

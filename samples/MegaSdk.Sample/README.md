@@ -15,4 +15,6 @@
 
 登录演示需要独立注册的公共客户端。主题同步演示还须在服务端为该客户端的 `SyncSettingKeys` 登记 `theme`。登记 `megasdk-sample://auth/callback` 及 `profile.read activity.write activity.read presence.write content.share offline_access`，将分配的公共 Client ID 填入 `App.xaml.cs` 的 `AppSettings.MobileCoreClientId`。生产应用应同时替换 manifest 协议名及回调，并只申请所需权限。应用无需收集用户密码或保管客户端密钥。
 
-运行后可演示 PKCE 授权与冷启动回跳、显式开启共享、活动离线队列、系统分享、主题偏好同步和更新检查。活动、卡片、内容类型还须由开发者登记。未解决的同步冲突会保留，需用户选择。退出登录清除本机 SDK 会话及活动队列。
+首次启动或升级后，先选择本机外观，再登录并查看此应用的共享选项。可以跳过，之后从设置重新打开。参见[首次设置与升级](../../docs/sdk/SETUP.md)。
+
+运行后可演示 PKCE 授权与冷启动回跳、分应用共享、活动离线队列、系统分享、主题偏好同步和更新检查。活动、卡片、内容类型还须由开发者登记。未解决的同步冲突会保留，需用户选择。退出登录清除本机 SDK 会话及活动队列。

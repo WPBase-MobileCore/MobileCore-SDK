@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
+using Windows.Storage;
+using Windows.UI.Core;
 using MegaApp.Sdk.Uwp;
 using Newtonsoft.Json.Linq;
 using Windows.ApplicationModel.DataTransfer;
@@ -16,6 +19,11 @@ namespace MegaSdk.Sample
         public MainPage()
         {
             InitializeComponent();
+            SystemNavigationManager.GetForCurrentView().BackRequested += (s, e) =>
+            {
+                if (_setup?.HandleBack() == true) e.Handled = true;
+            };
+            ApplyTheme();
         }
 
         internal void ShowStatus(string message) => Status.Text = message;
@@ -104,30 +112,114 @@ namespace MegaSdk.Sample
             }
         }
 
+        private SetupPage _setup;
+
+        private void ApplyTheme() => RequestedTheme =
+            ApplicationData.Current.LocalSettings.Values["sample.dark"] as bool? == true
+                ? ElementTheme.Dark : ElementTheme.Default;
+
+        internal void ShowSetup(bool manual = false)
+        {
+            if (_setup?.IsOpen == true) return;
+            _setup = SetupPage.Show(SetupHost, "SDK 示例", section =>
+            {
+                var dark = section.Option("使用深色外观", RequestedTheme == ElementTheme.Dark);
+                section.SaveAsync = () =>
+                {
+                    ApplicationData.Current.LocalSettings.Values["sample.dark"] = dark.IsChecked == true;
+                    ApplyTheme();
+                    return Task.CompletedTask;
+                };
+            }, LoadAccountAsync, manual);
+            if (_setup != null)
+                _setup.Closed += (s, e) => ApplicationData.Current.LocalSettings.Values.Remove(SetupLoginKey);
+        }
+
+        internal void DismissForLink() => _setup?.Dismiss(false);
+
+        private const string SetupLoginKey = "sample.setup.login.ticks";
+        internal async Task AfterSignInAsync()
+        {
+            var values = ApplicationData.Current.LocalSettings.Values;
+            var started = values[SetupLoginKey] as long?;
+            values.Remove(SetupLoginKey);
+            var now = DateTimeOffset.UtcNow.UtcDateTime.Ticks;
+            if (!started.HasValue || started.Value > now || now - started.Value >= TimeSpan.FromMinutes(15).Ticks) return;
+            ShowSetup(true);
+            if (_setup != null) await _setup.RefreshAccountAsync();
+        }
+
+        private void SetupClick(object sender, RoutedEventArgs e) => ShowSetup(true);
+
         private async void PrivacyClick(object sender, RoutedEventArgs e)
         {
-            try
+            ShowSetup(true);
+            await _setup.RefreshAccountAsync();
+        }
+
+        private async Task LoadAccountAsync(SetupSection section)
+        {
+            section.Action("账号隐私设置", async () =>
             {
-                var privacy = await App.MobileCore.UpdatePrivacyAsync(new MegaPrivacySettingsUpdate
+                if (!await App.MobileCore.Account.OpenAsync(AccountPage.Privacy)) section.Report("账号中心暂不可用。");
+            });
+            AppSharing settings;
+            try { settings = await App.MobileCore.GetAppSharingAsync(_cts.Token); }
+            catch (OAuthClientException)
+            {
+                section.Text("登录后可以为此应用配置活动和在线状态。也可以先使用本机功能。");
+                section.Action("登录 MobileCore", async () =>
                 {
-                    PresenceSharingEnabled = true,
-                    ActivitySharingEnabled = true,
-                    HistorySharingEnabled = false
-                }, _cts.Token);
-                Status.Text = "共享已开启：在线=" + privacy.PresenceSharingEnabled +
-                    "，活动=" + privacy.ActivitySharingEnabled;
+                    if (App.AppId == "app-your-client-id") { section.Report("请先填写为示例登记的 Client ID。"); return; }
+                    var values = ApplicationData.Current.LocalSettings.Values;
+                    values[SetupLoginKey] = DateTimeOffset.UtcNow.UtcDateTime.Ticks;
+                    try
+                    {
+                        await App.MobileCore.LaunchSignInAsync(new[] { "profile.read", "activity.write", "activity.read",
+                            "presence.write", "content.share", "offline_access" });
+                    }
+                    catch { values.Remove(SetupLoginKey); throw; }
+                });
+                return;
             }
-            catch (MegaApiException exception)
+            section.Text("以下设置会同步到同一账号下的本应用。账号总开关关闭时，对应功能暂停。");
+            var online = settings.PresenceEnabled.HasValue ?
+                section.Option("共享在线状态", settings.PresenceEnabled.Value) : null;
+            var saves = new List<Func<Task>>();
+            foreach (var item in settings.Activities)
             {
-                Status.Text = "开启失败：" + exception.Code;
+                section.Text(item.ActivityTypeId + "  ·  " + (item.Audience == "self" ? "仅自己" :
+                    item.Audience == "friends" ? "好友可见" : "公开"));
+                var live = section.Option("共享实时活动", item.RealtimeEnabled);
+                var history = section.Option("记录活动历史", item.HistoryEnabled);
+                saves.Add(async () =>
+                {
+                    bool? changedLive = live.IsChecked != item.RealtimeEnabled ? live.IsChecked : null;
+                    bool? changedHistory = history.IsChecked != item.HistoryEnabled ? history.IsChecked : null;
+                    if (changedLive.HasValue || changedHistory.HasValue)
+                        settings = await App.MobileCore.UpdateAppSharingAsync(settings, item.ActivityTypeId,
+                            changedLive, changedHistory, cancellationToken: _cts.Token);
+                });
             }
-            catch (Exception) { ShowStatus("操作未完成，请检查网络、登录和授权状态。"); }
+            section.SaveAsync = async () =>
+            {
+                if (online != null && online.IsChecked != settings.PresenceEnabled)
+                    settings = await App.MobileCore.UpdateAppSharingAsync(settings, presence: online.IsChecked, cancellationToken: _cts.Token);
+                foreach (var save in saves) await save();
+            };
         }
 
         private async void StartActivityClick(object sender, RoutedEventArgs e)
         {
             try
             {
+                const string type = "sample.article.reading";
+                var settings = await App.MobileCore.GetAppSharingAsync(_cts.Token);
+                if (!settings.CanPublishLive(type))
+                {
+                    ShowStatus("未开启此活动的实时共享，已跳过。");
+                    return;
+                }
                 var contentRef = new MegaContentRef(
                     App.AppId,
                     "sample.article",
@@ -135,7 +227,7 @@ namespace MegaSdk.Sample
                     string.IsNullOrEmpty(App.UserId) ? (Guid?)null : Guid.Parse(App.UserId));
                 var activity = await App.MobileCore.StartActivityAsync(new MegaActivityStartRequest
                 {
-                    ActivityTypeId = "sample.article.reading",
+                    ActivityTypeId = type,
                     ClientActivityId = Guid.NewGuid().ToString("N"),
                     ContentRef = contentRef,
                     StartedAtUtc = DateTimeOffset.UtcNow,

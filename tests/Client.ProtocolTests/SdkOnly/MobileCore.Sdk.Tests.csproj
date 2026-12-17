@@ -21,6 +21,8 @@
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreClient.cs" Link="Sdk\MobileCoreClient.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaApiModels.cs" Link="Sdk\MegaApiModels.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaClient.cs" Link="Sdk\MegaClient.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\SetupVersion.cs" Link="Sdk\SetupVersion.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\AppSharing.cs" Link="Sdk\AppSharing.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ActivityUploadQueue.cs" Link="Sdk\ActivityUploadQueue.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\UpdateProtocol.cs" Link="Sdk\UpdateProtocol.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\SyncClient.cs" Link="Sdk\SyncClient.cs" />

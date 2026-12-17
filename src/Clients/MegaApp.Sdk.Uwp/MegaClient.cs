@@ -12,7 +12,7 @@ namespace MegaApp.Sdk.Uwp
     /// methods after the user grants the corresponding consent. The MegaClient name
     /// remains as a binary-compatible alias for existing developers.
     /// </summary>
-    public class MegaClient : IDisposable
+    public partial class MegaClient : IDisposable
     {
         private readonly MegaClientOptions _options;
         private readonly IMegaApiTransport _transport;

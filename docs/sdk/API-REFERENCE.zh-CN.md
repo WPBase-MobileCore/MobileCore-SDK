@@ -40,8 +40,13 @@
 | `SetPresenceAsync(state, ttl, deviceId, ct)` | 在线/离开/忙碌/隐身 |
 | `GetOwnPresenceAsync(ct)` | 本人聚合在线状态 |
 | `GetPersonPresenceAsync(userId, ct)` | 他人状态；未共享返回 `unshared` |
-| `GetPrivacyAsync(ct)` | 全局共享开关 |
-| `UpdatePrivacyAsync(update, ct)` | 修改开关；关闭活动会清空队列 |
+| `GetAppSharingAsync(ct)` | 当前 OAuth 应用和账号的共享选项、修订号和授权范围 |
+| `UpdateAppSharingAsync(snapshot, activityType, realtime, history, presence, ct)` | 只写明确变化的字段。409 表示先重读，不能覆盖另一台设备 |
+| `AppSharing.CanPublishPresence` | 账号及应用均允许在线状态 |
+| `AppSharing.CanPublishLive(type)` | 账号允许活动且应用允许该类型实时上报 |
+| `AppSharing.CanPublishHistory(type)` | 账号允许活动及历史且应用允许该类型历史上报 |
+| `GetPrivacyAsync(ct)` | 账号总开关 |
+| `UpdatePrivacyAsync(update, ct)` | 仅账号管理身份修改总开关，普通应用使用分应用接口 |
 | `DeleteHistoryAsync(appId, typeId, ct)` | 删除历史 |
 | `StartActivityAsync(request, queueIfOffline, ct)` | 开始实时活动 |
 | `UpdateActivityAsync(id, request, ct)` | 暂停/恢复/结束状态更新 |
@@ -58,6 +63,8 @@
 | `GetCardTypeAsync(appId, cardTypeId, ct)` | 模板分发/缓存 |
 | `CreateActivityRealtimeClient()` | 配置好 token 刷新的实时客户端 |
 | `SendRawAsync(method, path, body, ct)` | 带自动刷新的一次性 API 调用 |
+
+[首次设置与升级](SETUP.md)介绍 `SetupPage.Show`、`SetupSection`、`RefreshAccountAsync` 和 `HandleBack`。
 
 `Queue` 属性是 `ActivityUploadQueue`；`OAuth` 暴露底层授权客户端。
 

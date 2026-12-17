@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyProduct("MobileCore SDK for UWP")]
 // Earlier unsigned builds had the default CLR assembly version. Preserve it for existing hosts.
 [assembly: AssemblyVersion("0.0.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.3")]
-[assembly: AssemblyInformationalVersion("2.1.0-beta.3")]
+[assembly: AssemblyFileVersion("2.1.0.4")]
+[assembly: AssemblyInformationalVersion("2.1.0-beta.4")]

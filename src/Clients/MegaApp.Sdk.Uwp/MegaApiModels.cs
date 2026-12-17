@@ -25,6 +25,7 @@ namespace MegaApp.Sdk.Uwp
 
     public sealed class MegaPrivacySettings
     {
+        [JsonProperty("user_id")] public Guid UserId { get; set; }
         [JsonProperty("presence_sharing_enabled")] public bool PresenceSharingEnabled { get; set; }
         [JsonProperty("activity_sharing_enabled")] public bool ActivitySharingEnabled { get; set; }
         [JsonProperty("history_sharing_enabled")] public bool HistorySharingEnabled { get; set; }

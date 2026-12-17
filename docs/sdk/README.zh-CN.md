@@ -52,27 +52,28 @@ var tokens = await mobileCore.CompleteSignInAsync(callbackUri);
 - 退出时调用 `await mobileCore.SignOutAsync()`。离线时仍清除本机凭据和 SDK 活动队列，服务器撤销结果需联网核对。
 - 登录页、授权页由系统浏览器承载，SDK 不内嵌 WebView。
 
-## 4. 隐私默认关闭
+## 4. 首次设置和分应用共享
 
-用户必须在应用中显式开启共享：
+新安装或四段包版本升级后的第一次普通启动，应先展示应用设置，再展示 MobileCore 账号设置。沿用用户已经保存的选项。账号登录、授权和应用设置保存分开处理。完整示例见[首次设置指南](SETUP.md)。
+
+新账号的在线状态、活动共享与历史记录默认开启。用户在系统浏览器确认授权后，应用才可使用获批的权限。首次授权的活动默认仅自己可见。旧账号关闭的选项不会自动打开。应用只修改自己的设置，在账号中心关闭总开关会暂停对应能力，原有分应用选择仍保留。
 
 ```csharp
-await mobileCore.UpdatePrivacyAsync(new MegaPrivacySettingsUpdate
-{
-    PresenceSharingEnabled = true,
-    ActivitySharingEnabled = true,
-    HistorySharingEnabled = false
-}, CancellationToken.None);
+var sharing = await mobileCore.GetAppSharingAsync(ct);
+var live = sharing.CanPublishLive("petrichor.playback.started");
+var history = sharing.CanPublishHistory("petrichor.playback.started");
+// 仅在用户明确操作开关后执行下面的写入。
+if (userTurnedOffLive && sharing.Find("petrichor.playback.started") != null)
+    sharing = await mobileCore.UpdateAppSharingAsync(sharing,
+        "petrichor.playback.started", realtime: false, cancellationToken: ct);
 ```
 
-- 全局开关默认全部关闭。
-- 每个应用/活动类型还需要单独授权 `PATCH /api/v2/consents/{id}`。
-- 关闭活动共享会结束实时活动；SDK 同时清空离线队列。
-- 关闭在线状态后，服务端返回 `unshared`，不会伪装成离线。
+应用通过 `GET /api/v2/activity/privacy/app` 读取当前账号、应用和修订号。只在用户修改时通过 `PATCH` 写回，不能代用户扩大可见范围。收到 409 时重新读取，提示用户重新确认。切换账号、断网或获取授权失败时暂停上报。普通应用请使用账号中心管理总开关。
 
 ## 5. 在线状态
 
 ```csharp
+if (!(await mobileCore.GetAppSharingAsync(ct)).CanPublishPresence) return;
 await mobileCore.SetPresenceAsync("online", 60, "phone", ct);
 await mobileCore.SetPresenceAsync("away", 60, "phone", ct);
 await mobileCore.SetPresenceAsync("invisible", 60, "phone", ct);
@@ -86,6 +87,7 @@ busy > away > online > invisible；过期设备自动退出聚合。
 先完成该活动类型的用户授权，再上报：
 
 ```csharp
+if (!(await mobileCore.GetAppSharingAsync(ct)).CanPublishLive("petrichor.playback.started")) return;
 var contentRef = new MegaContentRef(appId, "petrichor.track", trackId, userId);
 var live = await mobileCore.StartActivityAsync(new MegaActivityStartRequest
 {
