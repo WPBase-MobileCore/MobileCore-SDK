@@ -1,6 +1,6 @@
 # 安装和升级后的两步设置
 
-适用于 MobileCore SDK 2.1.0-beta.4，支持 C# 7.3 和 UWP 10.0.10240.0。完整代码见 [MainPage.xaml.cs](../../samples/MegaSdk.Sample/MainPage.xaml.cs) 和 [App.xaml.cs](../../samples/MegaSdk.Sample/App.xaml.cs)。
+适用于 MobileCore SDK 2.1.0-beta.5，支持 C# 7.3 和 UWP 10.0.10240.0。SDK 以视图的主题资源绘制背景。宿主可单独覆盖主题时，请给主内容容器设置 `Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"`，防止关闭引导后显示另一主题的窗口底色。验收时同时测试浅色系统配深色应用、深色系统配浅色应用，以及系统高对比度。完整代码见 [MainPage.xaml.cs](../../samples/MegaSdk.Sample/MainPage.xaml.cs) 和 [App.xaml.cs](../../samples/MegaSdk.Sample/App.xaml.cs)。
 
 ## 启动与返回
 

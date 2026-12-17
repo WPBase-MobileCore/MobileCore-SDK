@@ -115,9 +115,32 @@ namespace MegaApp.Sdk.Uwp
             _load = account;
             IsOpen = true;
             var resources = Application.Current.Resources;
-            resources.TryGetValue("ApplicationPageBackgroundThemeBrush", out var pageBrush);
-            var background = pageBrush as Brush;
-            Background = background ?? new SolidColorBrush(Application.Current.RequestedTheme == ApplicationTheme.Dark ? Colors.Black : Colors.White);
+            // Resolve in the host visual tree. App-level lookup fixes the color to the
+            // process theme even when a Frame has an explicit Dark or Light theme.
+            // A constant, compiled-in fragment keeps the SDK usable as a DLL on v1.
+            Border surface;
+            try
+            {
+                surface = (Border)Windows.UI.Xaml.Markup.XamlReader.Load(
+                    "<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" " +
+                    "Background=\"{ThemeResource ApplicationPageBackgroundThemeBrush}\" />");
+            }
+            catch (Exception)
+            {
+                // A host may remove system resources. Pin the fallback foreground
+                // theme and background together, including on pre-ActualTheme builds.
+                var theme = ElementTheme.Default;
+                for (DependencyObject node = host; node != null && theme == ElementTheme.Default;
+                    node = VisualTreeHelper.GetParent(node))
+                    if (node is FrameworkElement element) theme = element.RequestedTheme;
+                if (theme == ElementTheme.Default)
+                    theme = Application.Current.RequestedTheme == ApplicationTheme.Dark ? ElementTheme.Dark : ElementTheme.Light;
+                surface = new Border
+                {
+                    RequestedTheme = theme,
+                    Background = new SolidColorBrush(theme == ElementTheme.Dark ? Colors.Black : Colors.White)
+                };
+            }
             var area = new Grid { MaxWidth = 568, Margin = new Thickness(20, 16, 20, 16) };
             area.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             area.RowDefinitions.Add(new RowDefinition());
@@ -151,7 +174,8 @@ namespace MegaApp.Sdk.Uwp
             footer.Children.Add(_next);
             Grid.SetRow(footer, 2);
             area.Children.Add(footer);
-            Content = area;
+            surface.Child = area;
+            Content = surface;
             _app = new SetupSection(message => { if (IsOpen && !OnAccountStep) _status.Text = message; });
             _app.Text(reason == SetupReason.Upgrade ? "已更新到 " + version + "。之前的选择已保留，确认后即可继续。" :
                 reason == SetupReason.Settings ? "调整本机偏好和账号设置。" : "选择适合你的使用方式。跳过后仍可在设置中重新打开。");

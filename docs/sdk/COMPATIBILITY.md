@@ -1,4 +1,4 @@
-# MobileCore SDK 2.1.0-beta.4 兼容性记录
+# MobileCore SDK 2.1.0-beta.5 兼容性记录
 
 截至 2026 年 12 月 18 日，完成 Windows 开发机上的构建、包检查和桌面协议测试。没有连接以下旧版手机或模拟器。10586 的基础功能运行仍是 1.0.0 生态发布前的验收项。
 
@@ -14,7 +14,7 @@
 
 | 工程 | ARM32 Release | x86 Release | 核对范围 |
 |---|---|---|---|
-| MegaApp.Sdk.Uwp | 通过 | 通过 | UAP 类库，架构匹配，程序集版本 0.0.0.0，文件版本 2.1.0.4 |
+| MegaApp.Sdk.Uwp | 通过 | 通过 | UAP 类库，架构匹配，程序集版本 0.0.0.0，文件版本 2.1.0.5 |
 | MegaSdk.Sample | 通过 | 通过 | .NET Native APPX，主程序与应用 DLL，Windows.Universal 最低 10.0.10240.0 |
 | MobileCore.Sdk.Tests | 桌面运行 | 桌面运行 | 129 项。链接同一组 C# 7.3 协议源码，使用 .NET 10 测试宿主 |
 
@@ -26,7 +26,7 @@ ARM32 AOT 输出的 EXE、应用 DLL 和 clrcompression.dll 均为 PE 0x01C4，�
 
 ## API 审计和降级
 
-本次 beta.4 对 ARM32、x86 两种架构的 AOT 前程序集按 Windows SDK 15063 的 UniversalApiContract 元数据检查类型和成员。每种架构 SDK 索引到 249 项，示例 85 项，已识别引用均未超过 v1。另有四项 .NET 投影成员无法按同名 WinRT 成员解析，分别为 Thickness 的四参数构造函数、GridLength.Auto、HttpClient.Dispose 和 MessageWebSocket.Dispose。示例未解析项为 0。另检查了示例 XAML 与包内清单。此方法无法覆盖所有资源、动态反射、TLS、证书、系统策略和真实部署行为。
+本次 beta.5 对 ARM32、x86 两种架构的 AOT 前程序集按 Windows SDK 15063 的 UniversalApiContract 元数据检查类型和成员。每种架构 SDK 索引到 260 项，示例 85 项，已识别引用均未超过 v1。另有四项 .NET 投影成员无法按同名 WinRT 成员解析，分别为 Thickness 的四参数构造函数、GridLength.Auto、HttpClient.Dispose 和 MessageWebSocket.Dispose。示例未解析项为 0。另检查了示例 XAML 与包内清单。此方法无法覆盖所有资源、动态反射、TLS、证书、系统策略和真实部署行为。
 
 | 领域 | 现有路径 | 待验证的旧机行为 |
 |---|---|---|

@@ -1,4 +1,4 @@
-# MobileCore SDK 2.1.0-beta.4
+# MobileCore SDK 2.1.0-beta.5
 
 [独立源码](https://github.com/WindowsPhoneBase/MobileCore-SDK) · [私有 Beta 下载](https://github.com/WindowsPhoneBase/MobileCore-SDK/releases) · [开发与安装指南](https://github.com/WindowsPhoneBase/MobileCore-Docs)
 
