@@ -1,5 +1,7 @@
 # MobileCore SDK 2.1.0-beta.3
 
+[独立源码](https://github.com/WindowsPhoneBase/MobileCore-SDK) · [私有 Beta 下载](https://github.com/WindowsPhoneBase/MobileCore-SDK/releases) · [开发与安装指南](https://github.com/WindowsPhoneBase/MobileCore-Docs)
+
 Windows 10 UWP 原生开发包，最低版本为 10.0.10240.0，面向 Windows 10 Mobile 1511 和更高版本。支持 ARM32 与 x86 编译。旧版手机尚未实机验收，请先查阅[兼容性记录](docs/sdk/COMPATIBILITY.md)。
 
 ## 从源码构建
