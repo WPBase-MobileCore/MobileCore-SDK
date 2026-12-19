@@ -35,6 +35,12 @@ namespace MegaApp.Sdk.Uwp
         public static MobileService Route(string path)
         {
             var p = (path ?? "").Split('?')[0] + "/";
+            // Only the profile and directory endpoints belong to Account.
+            // Nested resources such as /users/{id}/posts stay on Social.
+            const string users = "/api/v1/users/";
+            if (p == users + "search/" || (p.StartsWith(users, StringComparison.Ordinal) &&
+                p.Length == users.Length + 37 && Guid.TryParseExact(p.Substring(users.Length, 36), "D", out _)))
+                return MobileService.Identity;
             if (p.StartsWith("/api/v2/oauth/", StringComparison.Ordinal)) return MobileService.OAuth;
             if (p.StartsWith("/api/v1/sync/", StringComparison.Ordinal)) return MobileService.Sync;
             if (p.StartsWith("/api/v1/updates/", StringComparison.Ordinal)) return MobileService.Updates;
