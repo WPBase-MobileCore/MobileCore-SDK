@@ -10,6 +10,15 @@ namespace MegaApp.Sdk.Uwp
         public const string Uploads = "/api/v1/media/uploads";
         public static string Draft(Guid id) => Conversation(id) + "/draft";
         public const string Movement = Root + "movement/";
+        public const string TrackSharing = Movement + "sharing";
+        public static string SharedTrack(Guid friend, string day)
+        {
+            if (friend == Guid.Empty) throw new ArgumentException(nameof(friend));
+            DateTime parsed;
+            if (!DateTime.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+                throw new ArgumentException(nameof(day));
+            return Movement + "tracks/friends/" + friend.ToString("D") + "?day=" + day;
+        }
         public const string Calls = Root + "calls";
         public const string Conversations = Root + "conversations";
         public static string Conversation(Guid id)

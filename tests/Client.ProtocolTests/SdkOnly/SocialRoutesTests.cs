@@ -15,6 +15,11 @@ public class SocialRoutesTests
         Assert.Equal(MobileService.Social, ServiceDirectory.Route(SocialRoutes.Draft(id)));
         Assert.Equal("/api/v1/media/uploads", SocialRoutes.Uploads);
         Assert.Throws<ArgumentException>(() => SocialRoutes.Draft(Guid.Empty));
+        Assert.Equal(MobileService.Social, ServiceDirectory.Route(SocialRoutes.TrackSharing));
+        Assert.Equal("/api/v2/social/movement/tracks/friends/" + id + "?day=2026-12-20",
+            SocialRoutes.SharedTrack(id, "2026-12-20"));
+        Assert.Throws<ArgumentException>(() => SocialRoutes.SharedTrack(Guid.Empty, "2026-12-20"));
+        Assert.Throws<ArgumentException>(() => SocialRoutes.SharedTrack(id, "2026-12-20&all=true"));
         var search = SocialRoutes.HistorySearch(id, "a&kind=file", "image", 42);
         Assert.EndsWith("?q=a%26kind%3Dfile&kind=image&before=42", search);
         Assert.Equal(MobileService.Social, ServiceDirectory.Route(search));
