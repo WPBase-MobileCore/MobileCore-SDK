@@ -7,6 +7,8 @@ namespace MegaApp.Sdk.Uwp
     public static class SocialRoutes
     {
         public const string Root = "/api/v2/social/";
+        public const string Uploads = "/api/v1/media/uploads";
+        public static string Draft(Guid id) => Conversation(id) + "/draft";
         public const string Movement = Root + "movement/";
         public const string Calls = Root + "calls";
         public const string Conversations = Root + "conversations";

@@ -12,6 +12,9 @@ public class SocialRoutesTests
         Assert.Equal(MobileService.Identity, ServiceDirectory.Route("/api/v1/users/" + id));
         Assert.Equal(MobileService.Social, ServiceDirectory.Route("/api/v1/users/" + id + "/posts"));
         Assert.Equal(MobileService.Social, ServiceDirectory.Route("/api/v1/users/" + id + "/friend-requests"));
+        Assert.Equal(MobileService.Social, ServiceDirectory.Route(SocialRoutes.Draft(id)));
+        Assert.Equal("/api/v1/media/uploads", SocialRoutes.Uploads);
+        Assert.Throws<ArgumentException>(() => SocialRoutes.Draft(Guid.Empty));
         var search = SocialRoutes.HistorySearch(id, "a&kind=file", "image", 42);
         Assert.EndsWith("?q=a%26kind%3Dfile&kind=image&before=42", search);
         Assert.Equal(MobileService.Social, ServiceDirectory.Route(search));
