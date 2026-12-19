@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\AccountCenter.cs" Link="Sdk\AccountCenter.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreServiceEndpoints.cs" Link="Sdk\MobileCoreServiceEndpoints.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ServiceDirectory.cs" Link="Sdk\ServiceDirectory.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreClientOptions.cs" Link="Sdk\MobileCoreClientOptions.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MobileCoreClient.cs" Link="Sdk\MobileCoreClient.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\MegaApiModels.cs" Link="Sdk\MegaApiModels.cs" />

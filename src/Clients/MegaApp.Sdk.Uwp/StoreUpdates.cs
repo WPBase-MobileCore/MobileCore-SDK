@@ -42,7 +42,7 @@ namespace MegaApp.Sdk.Uwp
         public static async Task<UpdateResult> CheckAsync(string name, Version version, string arch, string system,
             string publisher, UpdateChannel channel, CancellationToken ct, Guid? deviceId = null, string apiBaseUrl = null)
         {
-            var endpoint = new Uri(MobileCoreServiceEndpoints.ResolveApiBaseUrl(apiBaseUrl) + "/api/v1/updates/check");
+            var endpoint = new Uri(ServiceDirectory.Current.Origin(MobileService.Updates, MobileCoreServiceEndpoints.ResolveApiBaseUrl(apiBaseUrl)) + "/api/v1/updates/check");
             var family = AnalyticsInfo.VersionInfo.DeviceFamily;
             if (!UpdateProtocol.KnownDeviceFamily(family)) family = "Windows.Universal";
             var body = UpdateProtocol.CreateRequest(name, version, arch, system, publisher, channel, deviceId, family);

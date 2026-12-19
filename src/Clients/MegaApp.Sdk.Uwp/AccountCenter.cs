@@ -26,7 +26,7 @@ namespace MegaApp.Sdk.Uwp
         internal AccountCenter(IOAuthBrowserLauncher browser, string apiBaseUrl, HttpClient probe)
         {
             _browser = browser ?? throw new ArgumentNullException(nameof(browser));
-            _origin = MobileCoreServiceEndpoints.ResolveApiBaseUrl(apiBaseUrl);
+            _origin = ServiceDirectory.Current.Origin(MobileService.Identity, MobileCoreServiceEndpoints.ResolveApiBaseUrl(apiBaseUrl));
             _probe = probe;
         }
 

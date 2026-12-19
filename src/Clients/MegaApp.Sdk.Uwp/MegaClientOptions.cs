@@ -44,7 +44,7 @@ namespace MegaApp.Sdk.Uwp
                 return ActivityWebSocketUri;
             }
 
-            var baseUri = new Uri(GetApiBase());
+            var baseUri = new Uri(ServiceDirectory.Current.Origin(MobileService.Activity, GetApiBase()));
             var scheme = baseUri.Scheme == "https" ? "wss" : "ws";
             return scheme + "://" + baseUri.Authority + "/api/v2/activity/ws";
         }

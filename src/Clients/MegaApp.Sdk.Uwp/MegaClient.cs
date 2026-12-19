@@ -35,14 +35,14 @@ namespace MegaApp.Sdk.Uwp
             _options = options;
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _apiBase = options.GetApiBase();
-            Account = new AccountCenter(browser, new Uri(_apiBase).IsLoopback ? null : _apiBase);
+            Account = new AccountCenter(browser, new Uri(_apiBase).IsLoopback ? null : ServiceDirectory.Current.Origin(MobileService.Identity, _apiBase));
             OAuth = new OAuthClient(
                 new OAuthSdkOptions
                 {
-                    AuthorizationEndpoint = _apiBase + "/api/v2/oauth/authorize",
-                    TokenEndpoint = _apiBase + "/api/v2/oauth/token",
-                    RevokeEndpoint = _apiBase + "/api/v2/oauth/revoke",
-                    UserInfoEndpoint = _apiBase + "/api/v2/oauth/userinfo",
+                    AuthorizationEndpoint = ServiceDirectory.Current.Origin(MobileService.OAuth, _apiBase) + "/api/v2/oauth/authorize",
+                    TokenEndpoint = ServiceDirectory.Current.Origin(MobileService.OAuth, _apiBase) + "/api/v2/oauth/token",
+                    RevokeEndpoint = ServiceDirectory.Current.Origin(MobileService.OAuth, _apiBase) + "/api/v2/oauth/revoke",
+                    UserInfoEndpoint = ServiceDirectory.Current.Origin(MobileService.OAuth, _apiBase) + "/api/v2/oauth/userinfo",
                     ClientId = options.ClientId,
                     RedirectUri = options.RedirectUri
                 },
@@ -302,11 +302,11 @@ namespace MegaApp.Sdk.Uwp
                 path.IndexOf('\\') >= 0 || path.IndexOf('#') >= 0 || path.IndexOf('\r') >= 0 || path.IndexOf('\n') >= 0)
                 throw new ArgumentException("Use a relative platform API path.", nameof(path));
             var token = await OAuth.GetValidAccessTokenAsync();
-            var response = await _transport.SendAsync(method, _apiBase + path, token, body, cancellationToken);
+            var response = await _transport.SendAsync(method, ServiceDirectory.Current.Origin(ServiceDirectory.Route(path), _apiBase) + path, token, body, cancellationToken);
             if (response.StatusCode == 401)
             {
                 token = await OAuth.RetryUnauthorizedAsync(token);
-                response = await _transport.SendAsync(method, _apiBase + path, token, body, cancellationToken);
+                response = await _transport.SendAsync(method, ServiceDirectory.Current.Origin(ServiceDirectory.Route(path), _apiBase) + path, token, body, cancellationToken);
             }
 
             if (!response.IsSuccess)

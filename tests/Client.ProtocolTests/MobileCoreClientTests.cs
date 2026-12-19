@@ -11,6 +11,45 @@ using Xunit;
 
 namespace MegaApp.Client.Core.Tests
 {
+    public sealed class DiscoveryTests
+    {
+        private const string Map = @"MobileCore/1
+revision=1
+Identity=https://api.mobilecore.win
+OAuth=https://api.mobilecore.win
+Social=https://api.mobilecore.win
+Store=https://api.mobilecore.win
+Activity=https://api.mobilecore.win
+Storage=https://api.mobilecore.win
+Sync=https://api.mobilecore.win
+Updates=https://api.mobilecore.win";
+        [Fact]
+        public void PinOriginsAndRetainExplicitDevelopmentOverrides()
+        {
+            var map = ServiceDirectory.Parse(Map.Replace("OAuth=https://api.", "OAuth=https://oauth."));
+            Assert.Equal(1, map.Revision);
+            Assert.Equal("https://oauth.mobilecore.win", map.Origin(MobileService.OAuth));
+            Assert.Equal(ServiceDirectory.Bootstrap, map.Origin(MobileService.Store));
+            Assert.Equal("http://localhost", map.Origin(MobileService.Sync, "http://localhost"));
+            Assert.Equal(MobileService.Identity, ServiceDirectory.Route("/api/v2/activity/privacy/app"));
+            Assert.Equal(MobileService.Activity, ServiceDirectory.Route("/api/v2/activities/live"));
+            Assert.Equal(MobileService.Sync, ServiceDirectory.Route("/api/v1/sync?after=2"));
+        }
+        [Fact]
+        public void RejectPartialInvalidOrExpiredMaps()
+        {
+            foreach (var bad in new[] { "http://api.mobilecore.win", "https://api.mobilecore.win:444",
+                "https://api.mobilecore.win.evil", "https://api.mobilecore.win@evil", "https://api.mobilecore.win/foo" })
+                Assert.Null(ServiceDirectory.Parse(Map.Replace(ServiceDirectory.Bootstrap, bad)));
+            Assert.Null(ServiceDirectory.Parse(Map.Replace("OAuth=", "Store=")));
+            Assert.Null(ServiceDirectory.Parse(Map.Replace("/1", "/2")));
+            Assert.Null(ServiceDirectory.Parse(Map.Substring(0, 100)));
+            var cache = "5\n" + Map;
+            Assert.Equal(1, ServiceDirectory.Restore(cache, 6).Revision);
+            Assert.Same(ServiceDirectory.Default, ServiceDirectory.Restore(cache, 4));
+            Assert.Same(ServiceDirectory.Default, ServiceDirectory.Restore(cache, 5 + TimeSpan.FromDays(7).Ticks));
+        }
+    }
     public sealed class MobileCoreClientTests
     {
         private sealed class MemoryTokens : IOAuthTokenStore
