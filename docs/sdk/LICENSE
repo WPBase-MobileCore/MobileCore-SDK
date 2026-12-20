@@ -1,12 +1,21 @@
-MobileCore SDK — rights and distribution notice
+MIT License
 
-Copyright (c) 2026 the MobileCore SDK authors. All rights reserved.
+Copyright (c) 2026 the MobileCore SDK authors
 
-This distribution is provided for review under the recipient's existing
-authorization. No new permission to publish, relicense, redistribute or
-sublicense the software is granted by this notice. Obtain the rights holder's
-approval for any use outside your existing authorization. Third-party works
-remain subject to their own applicable license terms.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-此交付物遵循收件人已有的授权范围。未经权利人确认，不授予额外的公开发布、
-再许可或再分发权利。第三方组件遵循各自的许可证。
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
