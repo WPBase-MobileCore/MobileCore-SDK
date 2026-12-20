@@ -38,15 +38,18 @@ namespace MegaApp.Sdk.Uwp
                 throw new JsonSerializationException("Invalid application sharing snapshot.");
         }
 
-        internal JObject Change(string activityType, bool? realtime, bool? history, bool? presence)
+        internal JObject Change(string activityType, bool? realtime, bool? history, bool? presence, string audience = null)
         {
-            bool activity = realtime.HasValue || history.HasValue;
+            if (audience != null && audience != "self" && audience != "friends" && audience != "public")
+                throw new ArgumentException("Invalid activity audience.", nameof(audience));
+            bool activity = realtime.HasValue || history.HasValue || audience != null;
             if (presence.HasValue && !PresenceEnabled.HasValue ||
                 !activity && (!presence.HasValue || activityType != null) ||
                 activity && (string.IsNullOrWhiteSpace(activityType) || Find(activityType) == null))
                 throw new ArgumentException("Choose an authorized activity or presence setting.");
             var body = new JObject { ["revision"] = Revision };
             if (activity) body["activity_type_id"] = activityType;
+            if (audience != null) body["audience"] = audience;
             if (realtime.HasValue) body["realtime_enabled"] = realtime.Value;
             if (history.HasValue) body["history_enabled"] = history.Value;
             if (presence.HasValue) body["presence_enabled"] = presence.Value;
@@ -67,14 +70,24 @@ namespace MegaApp.Sdk.Uwp
         }
 
         /// <summary>Only submit a user's explicit edits. Refetch and redisplay on 409. Never replay a stale edit.</summary>
-        public async Task<AppSharing> UpdateAppSharingAsync(AppSharing snapshot,
+        public Task<AppSharing> UpdateAppSharingAsync(AppSharing snapshot,
             string activityType = null, bool? realtime = null, bool? history = null, bool? presence = null,
-            CancellationToken cancellationToken = default(CancellationToken))
+            CancellationToken cancellationToken = default(CancellationToken)) =>
+            UpdateSharingCoreAsync(snapshot, activityType, realtime, history, presence, null, cancellationToken);
+
+        /// <summary>Explicit user choice. Server validates application, scope and current revision.</summary>
+        public Task<AppSharing> UpdateActivityAudienceAsync(AppSharing snapshot, string activityType, string audience,
+            bool? realtime = null, bool? history = null, CancellationToken cancellationToken = default(CancellationToken)) =>
+            UpdateSharingCoreAsync(snapshot, activityType, realtime, history, null,
+                audience ?? throw new ArgumentNullException(nameof(audience)), cancellationToken);
+
+        private async Task<AppSharing> UpdateSharingCoreAsync(AppSharing snapshot, string activityType,
+            bool? realtime, bool? history, bool? presence, string audience, CancellationToken cancellationToken)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             snapshot.Check(_options.ClientId);
-            var changes = snapshot.Change(activityType, realtime, history, presence);
-            if (realtime == false || history == false) await Queue.ClearAsync(cancellationToken);
+            var changes = snapshot.Change(activityType, realtime, history, presence, audience);
+            if (realtime == false || history == false || audience != null) await Queue.ClearAsync(cancellationToken);
             var current = await SendAsync<AppSharing>("PATCH", SharingPath, changes, cancellationToken);
             if (current == null) throw new JsonSerializationException("Missing sharing settings.");
             current.Check(_options.ClientId);

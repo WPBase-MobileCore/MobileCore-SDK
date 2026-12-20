@@ -72,7 +72,7 @@ namespace MegaApp.Sdk.Uwp
     public sealed class MegaActivityHeartbeatRequest
     {
         [JsonProperty("occurred_at", NullValueHandling = NullValueHandling.Ignore)] public DateTimeOffset? OccurredAtUtc { get; set; }
-        [JsonProperty("payload")] public JObject Payload { get; set; }
+        [JsonProperty("payload", NullValueHandling = NullValueHandling.Ignore)] public JObject Payload { get; set; }
     }
 
     public sealed class MegaActivityEventRequest

@@ -229,6 +229,13 @@ Updates=https://api.mobilecore.win";
                         return new MegaApiResponse(409, "{}");
                     Assert.Equal(3, patch.Count);
                     Assert.Equal("sample.track", patch.Value<string>("activity_type_id"));
+                    if (patch["audience"] != null)
+                    {
+                        Assert.Equal("friends", patch.Value<string>("audience"));
+                        state["revision"] = "audience";
+                        state["activity_choices"][0]["audience"] = "friends";
+                        return new MegaApiResponse(200, state.ToString());
+                    }
                     Assert.False(patch.Value<bool>("realtime_enabled"));
                     Assert.Null(patch["audience"]);
                     state["revision"] = "next";
@@ -252,6 +259,11 @@ Updates=https://api.mobilecore.win";
                 var error = await Assert.ThrowsAsync<MegaApiException>(() => client.UpdateAppSharingAsync(initial, "sample.track", true));
                 Assert.Equal(409, error.StatusCode);
                 Assert.Equal(2, changes);
+                await Assert.ThrowsAsync<ArgumentException>(() => client.UpdateActivityAudienceAsync(saved, "sample.track", "everyone"));
+                await Assert.ThrowsAsync<ArgumentException>(() => client.UpdateActivityAudienceAsync(saved, "unknown", "friends"));
+                var scoped = await client.UpdateActivityAudienceAsync(saved, "sample.track", "friends");
+                Assert.Equal("friends", scoped.Find("sample.track").Audience);
+                Assert.Equal(3, changes);
                 state["account"]["history_sharing_enabled"] = true;
                 var history = await client.GetAppSharingAsync(CancellationToken.None);
                 Assert.True(history.CanPublishHistory("sample.track"));
@@ -264,6 +276,15 @@ Updates=https://api.mobilecore.win";
                 state["app_id"] = "other";
                 await Assert.ThrowsAsync<Newtonsoft.Json.JsonSerializationException>(() => client.GetAppSharingAsync(CancellationToken.None));
             }
+        }
+
+        [Fact]
+        public void EmptyHeartbeatOmitsOptionalPayload()
+        {
+            var request = new MegaActivityHeartbeatRequest();
+            Assert.Null(JObject.FromObject(request)["payload"]);
+            request.Payload = new JObject { ["title"] = "book" };
+            Assert.Equal("book", (string)JObject.FromObject(request)["payload"]["title"]);
         }
 
         [Theory]
