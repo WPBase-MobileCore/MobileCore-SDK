@@ -2,7 +2,7 @@
 
 MobileCore SDK 为 Windows 10 UWP 应用提供可选的客户端封装。SDK 自本提交起采用 MIT 许可证，第三方组件沿用原有许可证。旧 Release 的归档和校验和按发布时的记录保留。
 
-[公开 HTTP 参考与 Windows Phone 8.x 指南](https://github.com/WindowsPhoneBase/MobileCore-Docs-Public)
+[公开 HTTP 参考与 Windows Phone 8.x 指南](https://github.com/WPBase-MobileCore/MobileCore-Docs-Public)
 
 Windows 10 UWP 原生开发包，最低版本为 10.0.10240.0，面向 Windows 10 Mobile 1511 和更高版本。支持 ARM32 与 x86 编译。旧版手机尚未实机验收，请先查阅[兼容性记录](docs/sdk/COMPATIBILITY.md)。
 
