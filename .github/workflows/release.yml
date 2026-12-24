@@ -1,0 +1,92 @@
+name: Protected SDK release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
+    runs-on: [self-hosted, Windows, UWP-2017]
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and package SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/package-sdk.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'SDK packaging failed' }
+
+      - name: Verify tag version and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          $zip = Get-ChildItem -LiteralPath artifacts/sdk -Filter 'MobileCore.Sdk.Uwp-*.zip' -File |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (!$zip) { throw 'SDK ZIP was not produced' }
+          $extract = Join-Path $env:RUNNER_TEMP ('mobilecore-sdk-' + [guid]::NewGuid().ToString('N'))
+          try {
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $extract)
+            $metadata = Get-Content -LiteralPath (Join-Path $extract 'sdk.json') -Raw | ConvertFrom-Json
+            if ($metadata.version -ne $expectedVersion) {
+              throw "Tag version '$expectedVersion' does not match packaged version '$($metadata.version)'"
+            }
+            if ($metadata.minVersion -ne '10.0.10240.0' -or ($metadata.platforms -join ',') -ne 'ARM,x86') {
+              throw 'Packaged compatibility metadata changed unexpectedly'
+            }
+            $actual = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $expected = (Get-Content -LiteralPath ($zip.FullName + '.sha256') -Raw).Trim().Split()[0].ToLowerInvariant()
+            if ($actual -ne $expected) { throw 'SDK ZIP checksum mismatch' }
+            "SDK_ZIP=$($zip.FullName)" >> $env:GITHUB_ENV
+            "SDK_SHA256=$actual" >> $env:GITHUB_ENV
+          } finally {
+            if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+          }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $notes = @"
+          ## MobileCore SDK $tag
+
+          - Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/commit/$env:GITHUB_SHA
+          - Minimum system: 10.0.10240.0
+          - Architectures: ARM32, x86
+          - SHA-256: $env:SDK_SHA256
+          - Phone validation: not claimed by this workflow
+
+          Current source is MIT. Historical release assets retain their release-time license.
+          The ZIP contains its own SHA256SUMS and third-party notices.
+          "@
+          $notesFile = Join-Path $env:RUNNER_TEMP 'mobilecore-sdk-release-notes.md'
+          [IO.File]::WriteAllText($notesFile, $notes, [Text.UTF8Encoding]::new($false))
+          gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --verify-tag --title $tag --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { throw 'SDK release creation failed' }
+          } else {
+            gh release edit $tag --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { throw 'SDK release notes update failed' }
+          }
+          gh release upload $tag $env:SDK_ZIP ($env:SDK_ZIP + '.sha256') --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'SDK release asset upload failed' }
