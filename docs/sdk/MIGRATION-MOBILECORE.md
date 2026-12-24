@@ -1,6 +1,6 @@
 # 旧版 UWP 项目迁移到 MobileCore SDK
 
-本文适用于 `2.1.0-beta.5`。
+本文适用于 `2.2.0-beta.1`。
 适用平台：Windows 10 Mobile 1511 及更高版本，最低技术基线 10240，C# 7.3，ARM32 和 x86。
 
 升级时按[首次设置指南](SETUP.md)接入应用与账号两步设置。旧应用明确关闭的选项应保留。旧服务器未实现分应用接口时，暂停相关上报，保留应用本机功能。
@@ -60,7 +60,7 @@ var client = new MegaClient(...);
 
 ## 5. 打包与发布
 
-- 新发布包为 `MobileCore.Sdk.Uwp-2.1.0-beta.5.zip`。
+- 当前发布包为 `MobileCore.Sdk.Uwp-2.2.0-beta.1.zip`；旧发布包保留其发布时的名称和许可。
 - 包内 DLL 仍为 `MegaApp.Sdk.Uwp.dll`。
 - 旧发布包和旧标签不覆盖、不删除。
 - SDK 源码及类库不包含应用签名私钥。宿主应用按原有发布者身份签名。

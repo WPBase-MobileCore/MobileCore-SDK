@@ -1,6 +1,6 @@
-# MobileCore SDK 2.1.0-beta.5 兼容性记录
+# MobileCore SDK 2.2.0-beta.1 兼容性记录
 
-截至 2026 年 12 月 18 日，完成 Windows 开发机上的构建、包检查和桌面协议测试。没有连接以下旧版手机或模拟器。10586 的基础功能运行仍是 1.0.0 生态发布前的验收项。
+本页按当前 `2.2.0-beta.1` 源码基线维护。下述构建、包检查和 API 审计是 2026 年 12 月 18 日的历史记录，不是本次治理 PR 重新执行的结果。没有连接以下旧版手机或模拟器。10586 的基础功能运行仍是 1.0.0 生态发布前的验收项。Actions 结果必须按具体 commit 引用，不能从历史“通过”外推当前 runner 或设备已验收。
 
 | 组件 | 10240 | 10586 · 1511 | 14393 · 1607 | 15063 · 1703 | 15254 · Mobile 1709 |
 |---|---|---|---|---|---|
@@ -14,9 +14,9 @@
 
 | 工程 | ARM32 Release | x86 Release | 核对范围 |
 |---|---|---|---|
-| MegaApp.Sdk.Uwp | 通过 | 通过 | UAP 类库，架构匹配，程序集版本 0.0.0.0，文件版本 2.1.0.5 |
+| MegaApp.Sdk.Uwp | 通过（历史） | 通过（历史） | UAP 类库，架构匹配，程序集版本 0.0.0.0，当前源码文件版本 2.2.0.1 |
 | MegaSdk.Sample | 通过 | 通过 | .NET Native APPX，主程序与应用 DLL，Windows.Universal 最低 10.0.10240.0 |
-| MobileCore.Sdk.Tests | 桌面运行 | 桌面运行 | 129 项。链接同一组 C# 7.3 协议源码，使用 .NET 10 测试宿主 |
+| MobileCore.Sdk.Tests | 桌面运行（历史） | 桌面运行（历史） | 链接同一组 C# 7.3 协议源码，使用 .NET 10 测试宿主。测试集合及数量以测试项目实际执行输出为准；历史“129 项”不作为当前测试统计 |
 
 项目采用 VS2017 Build Tools 15.9、32 位 MSBuild、C# 7.3、TargetPlatformVersion 10.0.15063.0 和 TargetPlatformMinVersion 10.0.10240.0。SDK 类库由 UWP 宿主最终 AOT 编译。构建程序核对 `project.assets.json` 的 UAP 10.0.10240 还原目标，Microsoft.NETCore.UniversalWindowsPlatform 5.4.4、Microsoft.Net.Native.Compiler 1.7.1 和 Newtonsoft.Json 13.0.3。实际 JSON 资产来自 `lib/netstandard1.3`。传递包 NETStandard.Library 1.6.1 的包版本不表示采用该版本作为宿主目标框架。未选用 netstandard2.x 的编译或运行 DLL。
 
@@ -26,7 +26,7 @@ ARM32 AOT 输出的 EXE、应用 DLL 和 clrcompression.dll 均为 PE 0x01C4，�
 
 ## API 审计和降级
 
-本次 beta.5 对 ARM32、x86 两种架构的 AOT 前程序集按 Windows SDK 15063 的 UniversalApiContract 元数据检查类型和成员。每种架构 SDK 索引到 260 项，示例 85 项，已识别引用均未超过 v1。另有四项 .NET 投影成员无法按同名 WinRT 成员解析，分别为 Thickness 的四参数构造函数、GridLength.Auto、HttpClient.Dispose 和 MessageWebSocket.Dispose。示例未解析项为 0。另检查了示例 XAML 与包内清单。此方法无法覆盖所有资源、动态反射、TLS、证书、系统策略和真实部署行为。
+历史 beta.5 检查对 ARM32、x86 两种架构的 AOT 前程序集按 Windows SDK 15063 的 UniversalApiContract 元数据检查类型和成员。每种架构 SDK 索引到 260 项，示例 85 项，已识别引用均未超过 v1。另有四项 .NET 投影成员无法按同名 WinRT 成员解析，分别为 Thickness 的四参数构造函数、GridLength.Auto、HttpClient.Dispose 和 MessageWebSocket.Dispose。示例未解析项为 0。另检查了示例 XAML 与包内清单。这些统计未被本次治理重新执行，也不代表 2.2.0-beta.1 的完整 API 审计。此方法无法覆盖所有资源、动态反射、TLS、证书、系统策略和真实部署行为。
 
 | 领域 | 现有路径 | 待验证的旧机行为 |
 |---|---|---|

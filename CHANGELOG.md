@@ -1,5 +1,16 @@
 # 版本记录
 
+## [Unreleased]
+
+### Added
+
+- 添加 Windows UWP ARM/x86 与桌面协议测试 GitHub Actions，调用组织共享工作流。
+- 补齐 AGENTS、SECURITY、CODEOWNERS、Issue/PR 模板及编辑器和忽略规则。
+
+### Changed
+
+- 完善 README 的徽章、支持范围、构建测试、发布许可和贡献入口；修正 SDK 文档中的旧版本标记，不新增未实测的设备或测试结论。
+
 ## 2.2.0-beta.1
 
 - 新增八类服务的版本化发现、七天本地缓存和稳定网关回退。保持旧 OAuth 客户端标识、程序集版本、命名空间和最低系统要求。Windows Phone 真机待测。

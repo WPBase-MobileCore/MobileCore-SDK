@@ -1,0 +1,26 @@
+name: SDK feature request
+description: Propose a focused SDK capability.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behavior
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility impact
+      description: Minimum OS, ARM/x86, existing Mega* APIs and binary identity.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and references
