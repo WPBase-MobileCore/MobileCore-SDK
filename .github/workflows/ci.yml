@@ -11,7 +11,7 @@ permissions:
 jobs:
   uwp:
     name: UWP ARM/x86 Release
-    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@4938034de43775650eeb49aa954977c270b7af61
     with:
       # The shared workflow validates the APPX-producing host manifest. The SDK
       # class library itself has no Package.appxmanifest; build-sdk.ps1 builds both.
@@ -19,7 +19,7 @@ jobs:
       build-script: scripts/build-sdk.ps1
       # The repository script builds the SDK and sample, and asserts the UWP
       # dependency graph, assembly identity, APPX minimum version and native PE.
-      build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}", "-SkipSample", "-RunTests"]'
+      build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}", "-RunTests", "true"]'
       architectures: '["ARM", "x86"]'
       configuration: Release
       target-sdk: '10.0.15063.0'
@@ -29,7 +29,7 @@ jobs:
 
   protocol-tests:
     name: Desktop protocol tests
-    uses: WPBase-MobileCore/.github/.github/workflows/dotnet-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
+    uses: WPBase-MobileCore/.github/.github/workflows/dotnet-ci.yml@4938034de43775650eeb49aa954977c270b7af61
     with:
       project: tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj
       test-commands: '["dotnet test tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj --configuration Release --no-build --nologo"]'
