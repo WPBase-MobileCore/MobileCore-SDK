@@ -10,14 +10,12 @@ permissions:
 
 jobs:
   uwp:
-    name: UWP ${{ matrix.arch }} Release
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [ARM, x86]
+    name: UWP ARM/x86 Release
     uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
     with:
-      project: src/Clients/MegaApp.Sdk.Uwp/MegaApp.Sdk.Uwp.csproj
+      # The shared workflow validates the APPX-producing host manifest. The SDK
+      # class library itself has no Package.appxmanifest; build-sdk.ps1 builds both.
+      project: samples/MegaSdk.Sample/MegaSdk.Sample.csproj
       build-script: scripts/build-sdk.ps1
       # The repository script builds the SDK and sample, and asserts the UWP
       # dependency graph, assembly identity, APPX minimum version and native PE.
