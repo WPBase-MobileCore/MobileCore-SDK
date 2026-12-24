@@ -22,7 +22,9 @@ jobs:
       build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}", "-RunTests", "true"]'
       architectures: '["ARM", "x86"]'
       configuration: Release
-      target-sdk: '10.0.15063.0'
+      # Let the runner discover an installed UAP SDK. The project build script
+      # still enforces its own target/minimum versions and dependency assertions.
+      target-sdk: auto
       expected-min-version: '10.0.10240.0'
       test-command: ''
       artifact-name: mobilecore-sdk
