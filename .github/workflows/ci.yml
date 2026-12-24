@@ -1,0 +1,39 @@
+name: SDK CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uwp:
+    name: UWP ${{ matrix.arch }} Release
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ARM, x86]
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
+    with:
+      project: src/Clients/MegaApp.Sdk.Uwp/MegaApp.Sdk.Uwp.csproj
+      build-script: scripts/build-sdk.ps1
+      # The repository script builds the SDK and sample, and asserts the UWP
+      # dependency graph, assembly identity, APPX minimum version and native PE.
+      build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}", "-SkipSample", "-RunTests"]'
+      architectures: '["ARM", "x86"]'
+      configuration: Release
+      target-sdk: '10.0.15063.0'
+      expected-min-version: '10.0.10240.0'
+      test-command: ''
+      artifact-name: mobilecore-sdk
+
+  protocol-tests:
+    name: Desktop protocol tests
+    uses: WPBase-MobileCore/.github/.github/workflows/dotnet-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
+    with:
+      project: tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj
+      test-commands: '["dotnet test tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj --configuration Release --no-build --nologo"]'
+      dotnet-version: '10.0.x'
+      configuration: Release
