@@ -19,7 +19,9 @@ jobs:
       build-script: scripts/build-sdk.ps1
       # The repository script builds the SDK and sample, and asserts the UWP
       # dependency graph, assembly identity, APPX minimum version and native PE.
-      build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}", "-RunTests", "true"]'
+      # String-valued parameters bind through the shared named-argument adapter.
+      # Protocol tests run in the dedicated .NET job below (and in -RunTests locally).
+      build-script-args: '["-MsBuildPath", "{msbuild}", "-Platforms", "{arch}"]'
       architectures: '["ARM", "x86"]'
       configuration: Release
       # Let the runner discover an installed UAP SDK. The project build script
