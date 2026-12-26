@@ -6,6 +6,7 @@
 
 - 添加 Windows UWP ARM/x86 与桌面协议测试 GitHub Actions，调用组织共享工作流。
 - 补齐 AGENTS、SECURITY、CODEOWNERS、Issue/PR 模板及编辑器和忽略规则。
+- 新增 `StoreCard`、`StoreRoutes`、商店卡片 schema 2.1 解析与严格商店域名校验，并把许愿池、依赖组件和分类路径路由到 Store 服务。
 
 ### Changed
 

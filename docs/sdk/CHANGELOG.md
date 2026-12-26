@@ -1,5 +1,11 @@
 # 版本记录
 
+## Unreleased
+
+- 新增 `StoreCard` 与 `StoreRoutes`，支持 `store.app` / `store.wish` 卡片、深链与 HTTPS 回退。
+- `PortableCard` 支持商店卡片的 schema 2.1 并严格校验商店域名与 slug/GUID；`CardDraft` 为商店卡片保留语义化 `provider_content_id`。
+- `ServiceDirectory.Route` 将 `/api/v1/wishes/`、`/api/v1/dependencies/`、`/api/v1/categories/` 路由到 Store 服务。保持程序集版本与最低系统要求不变。
+
 ## 2.2.0-beta.1
 
 - 新增八类服务的版本化发现、七天本地缓存和稳定网关回退。保持旧 OAuth 客户端标识、程序集版本、命名空间和最低系统要求。Windows Phone 真机待测。

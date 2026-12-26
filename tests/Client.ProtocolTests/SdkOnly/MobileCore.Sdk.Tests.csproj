@@ -41,6 +41,10 @@
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\DeepLinkValidator.cs" Link="Sdk\DeepLinkValidator.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ActivityRealtimeModels.cs" Link="Sdk\ActivityRealtimeModels.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ShareEnvelope.cs" Link="Sdk\ShareEnvelope.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\StoreCard.cs" Link="Sdk\StoreCard.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\PortableCard.cs" Link="Sdk\PortableCard.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\CardDraft.cs" Link="Sdk\CardDraft.cs" />
+    <Compile Include="StoreCardTests.cs" Link="StoreCardTests.cs" />
     <Compile Include="..\OAuthSdkTests.cs" Link="OAuthSdkTests.cs" />
     <Compile Include="..\SyncClientTests.cs" Link="SyncClientTests.cs" />
     <Compile Include="..\DeepLinkValidatorTests.cs" Link="DeepLinkValidatorTests.cs" />

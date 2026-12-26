@@ -21,4 +21,6 @@ if (update != null)
 
 `StoreLauncher.OpenAsync` 先查询系统可用的 URI 处理器并尝试 `mobilecore://store/update/{slug}`，失败则回退到 `https://store.wpbase.org/Apps/{slug}#versions`。传入 `UpdatePresentationPolicy.Web` 可直接使用浏览器。URI 不含登录凭据。
 
+`StoreCard.ForApp` / `StoreCard.ForWish` 可生成 2.1 版 `store.app` 和 `store.wish` 分享卡片；`PortableCard.TryParse` 校验固定商店域名与严格路径。客户端打开卡片时优先使用原生 `mobilecore://store/...` 深链，Store 未安装或无法处理时回退到对应的 `https://store.wpbase.org/...` 页面。卡片不得指向任意主机或携带登录凭据。
+
 SDK 只检查并引导查看，不执行后台安装。包校验、可用空间、证书和依赖由商店与系统部署层处理。Social 的 Beta 通道仅在部署明确缺少统一接口时尝试旧版 `/updates/social.json`，成功的空响应或服务器故障不会触发旧版推送。

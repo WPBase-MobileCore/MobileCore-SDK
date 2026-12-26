@@ -111,6 +111,19 @@
 | `ErrorReceived` | 服务端错误/授权撤销 |
 | `StateChanged` | 连接状态 |
 
+## StoreCard / StoreRoutes / PortableCard
+
+| 成员 | 说明 |
+|---|---|
+| `StoreCard.ForApp(slug, title, description, sourceLabel)` | 生成 `store.app` 卡片文本（schema 2.1），包含 `mobilecore://store/app/{slug}` 与已验证的 `https://store.wpbase.org/Apps/{slug}` 回退 |
+| `StoreCard.ForWish(id, title, description, status, linkedSlug)` | 生成 `store.wish` 卡片文本，包含 `mobilecore://store/wish/{guid}` 与 `/Wishes/{guid}` 回退 |
+| `PortableCard.TryParse(text, out card)` | 解析 `[MobileCore Card 2.0]` 文本；仅对 `store.app`/`store.wish` 接受 schema 2.0/2.1，并校验固定商店域名、严格 slug 或 GUID。无效回退或深链会被拒绝 |
+| `StoreRoutes` | 生成 `/api/v1/wishes`、`/api/v1/dependencies`、`/api/v1/categories` 及关联应用许愿路径 |
+| `ServiceDirectory.Route(path)` | `/api/v1/wishes/`、`/api/v1/dependencies/`、`/api/v1/categories/` 和 Store 管理路径路由到 `MobileService.Store` |
+| `CardDraft.CreateAsync(client, wire, ct)` | 为卡片创建分享草稿；`store.app`/`store.wish` 使用 slug/GUID 作为 `provider_content_id` |
+
+卡片深链只能来自固定商店命名空间。打开时先尝试原生 Store 深链，失败后回退到已验证 HTTPS 页面；不要接受任意外部主机、用户信息、查询串或路径穿越。
+
 ## ShareEnvelope / MegaSystemShare
 
 - `ShareEnvelope.TryParse(json, out envelope)` 校验 `schema_version=2.0`、
