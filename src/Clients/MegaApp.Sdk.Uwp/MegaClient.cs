@@ -171,6 +171,15 @@ namespace MegaApp.Sdk.Uwp
                 cancellationToken);
         }
 
+        public Task<MegaActivityResponse> GetLiveActivityAsync(
+            Guid activityId,
+            CancellationToken cancellationToken) =>
+            SendAsync<MegaActivityResponse>(
+                "GET",
+                "/api/v2/activities/live/" + activityId.ToString("D"),
+                null,
+                cancellationToken);
+
         public Task<MegaActivityResponse> UpdateActivityAsync(
             Guid activityId,
             MegaActivityUpdateRequest request,

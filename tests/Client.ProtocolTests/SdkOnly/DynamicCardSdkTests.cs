@@ -182,6 +182,12 @@ public class DynamicCardSdkTests
                     200,
                     "{\"activity_id\":\"11111111-1111-4111-8111-111111111111\",\"app_id\":\"acme-weather\",\"activity_type_id\":\"weather.watching\",\"state\":\"active\"}");
             }
+            if (method == "GET" && url.EndsWith("/api/v2/activities/live/11111111-1111-4111-8111-111111111111", StringComparison.Ordinal))
+            {
+                return new MegaApiResponse(
+                    200,
+                    "{\"activity_id\":\"11111111-1111-4111-8111-111111111111\",\"app_id\":\"acme-weather\",\"activity_type_id\":\"weather.watching\",\"state\":\"active\"}");
+            }
             return new MegaApiResponse(404, "{}");
         });
 
@@ -217,10 +223,14 @@ public class DynamicCardSdkTests
             var activity = await client.PublishDynamicCardActivityAsync(builder, "weather.watching", "act-1", "lumia-950", false, CancellationToken.None);
             Assert.Equal("active", activity.State);
 
+            var fetchedLive = await client.GetLiveActivityAsync(Guid.Parse("11111111-1111-4111-8111-111111111111"), CancellationToken.None);
+            Assert.Equal("active", fetchedLive.State);
+
             Assert.Contains("GET /api/v2/cards/acme-weather/weather.forecast?protocol_version=2", requests);
             Assert.Contains("PUT /api/v2/content", requests);
             Assert.Contains("POST /api/v2/shares", requests);
             Assert.Contains("POST /api/v2/activities/live", requests);
+            Assert.Contains("GET /api/v2/activities/live/11111111-1111-4111-8111-111111111111", requests);
         }
     }
 
