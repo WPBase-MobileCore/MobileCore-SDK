@@ -12,6 +12,8 @@ namespace MegaApp.Sdk.Uwp
         internal const string SlugPattern = @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z";
         private static readonly Regex SlugRegex = new Regex(SlugPattern, RegexOptions.CultureInvariant);
 
+        internal static bool IsValidSlug(string value) => value != null && SlugRegex.IsMatch(value);
+
         public static string ForApp(string slug, string title, string description = null, string sourceLabel = null)
         {
             var clean = (slug ?? string.Empty).Trim().ToLowerInvariant();
@@ -180,7 +182,7 @@ namespace MegaApp.Sdk.Uwp
         {
             var value = (idOrSlug ?? string.Empty).Trim();
             Guid id;
-            if ((!Guid.TryParseExact(value,"D",out id) || id==Guid.Empty) && !SlugRegex.IsMatch(value))
+            if ((!Guid.TryParseExact(value,"D",out id) || id==Guid.Empty) && !IsValidSlug(value))
                 throw new ArgumentException("An application id or hyphenated slug is required.", nameof(idOrSlug));
             return "/api/v1/apps/" + Uri.EscapeDataString(value) + "/wishes";
         }
