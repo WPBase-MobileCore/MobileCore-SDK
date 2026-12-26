@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using System.IO;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text.RegularExpressions;
 
@@ -34,7 +36,10 @@ namespace MegaApp.Sdk.Uwp
             int i=text.LastIndexOf(Marker,StringComparison.Ordinal);
             if(i<0)return false;
             try {
-                var o=JObject.Parse(text.Substring(i+Marker.Length));
+                var json=text.Substring(i+Marker.Length);
+                JObject o;
+                using(var reader=new JsonTextReader(new StringReader(json)) {DateParseHandling=DateParseHandling.None})
+                    o=JObject.Load(reader);
                 var p=o["payload"] as JObject;
                 if(p==null)return false;
                 string title=(string)o["fallback_title"], type=(string)o["card_type_id"];
@@ -82,6 +87,15 @@ namespace MegaApp.Sdk.Uwp
                     result=null;
                     return false;
                 }
+                if(schema=="2.1" && expectedRegistration!=null && isStore)
+                {
+                    foreach(var action in (JArray)o["actions"])
+                        if(!StoreCard.TemplateContainsAction(expectedRegistration.Template,(string)action["action_id"]))
+                        {
+                            result=null;
+                            return false;
+                        }
+                }
                 return true;
             } catch(Exception){return false;}
         }
@@ -116,6 +130,8 @@ namespace MegaApp.Sdk.Uwp
                 if(item==null || !Regex.IsMatch((string)item["action_id"]??"",@"\A[a-z0-9][a-z0-9._-]{0,63}\z"))return false;
                 var label=(string)item["label"];
                 if(string.IsNullOrWhiteSpace(label)||label.Length>80)return false;
+                if((type=="store.app" && ((string)item["action_id"]!=StoreCard.OpenAppActionId || label!="在 Store 中打开")) ||
+                    (type=="store.wish" && ((string)item["action_id"]!=StoreCard.OpenWishActionId || label!="查看许愿")))return false;
                 var uri=(string)item["uri"];
                 Uri parsed;
                 if(string.IsNullOrEmpty(uri)||uri.Length>2048||uri.Contains("..")||uri.Contains("@")||

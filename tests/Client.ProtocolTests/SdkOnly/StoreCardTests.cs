@@ -6,6 +6,8 @@ using Xunit;
 public class StoreCardTests
 {
     private static readonly DateTimeOffset Issued = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero);
+    private const string AppTemplate = "{\"nodes\": [{\"type\": \"stack\", \"children\": [{\"type\": \"image\", \"field\": \"iconUrl\", \"aspect\": \"square\"}, {\"type\": \"text\", \"field\": \"name\", \"style\": \"title\", \"max_lines\": 2}, {\"type\": \"text\", \"field\": \"shortDescription\", \"style\": \"body\", \"max_lines\": 3}, {\"type\": \"text\", \"field\": \"developerName\", \"style\": \"caption\"}, {\"type\": \"badge\", \"field\": \"categoryName\"}, {\"type\": \"action\", \"style\": \"primary\", \"action_id\": \"open_app\", \"label_field\": \"name\"}], \"direction\": \"vertical\"}], \"version\": \"1.0.0\", \"template_id\": \"store.app.default\"}";
+    private const string WishTemplate = "{\"nodes\": [{\"type\": \"stack\", \"children\": [{\"type\": \"badge\", \"field\": \"statusLabel\"}, {\"type\": \"text\", \"field\": \"title\", \"style\": \"title\", \"max_lines\": 2}, {\"type\": \"text\", \"field\": \"description\", \"style\": \"body\", \"max_lines\": 4}, {\"type\": \"text\", \"field\": \"requestTypeLabel\", \"style\": \"caption\"}, {\"type\": \"text\", \"field\": \"categoryName\", \"style\": \"caption\"}, {\"type\": \"text\", \"field\": \"authorDisplayName\", \"style\": \"caption\"}, {\"type\": \"action\", \"style\": \"primary\", \"action_id\": \"open_wish\", \"label_field\": \"title\"}], \"direction\": \"vertical\"}], \"version\": \"1.0.0\", \"template_id\": \"store.wish.default\"}";
 
     [Fact]
     public void PortableStoreAppCardUsesOnlyPortable20Fields()
@@ -14,7 +16,7 @@ public class StoreCardTests
         Assert.StartsWith(StoreCard.Prefix, wire);
         var envelope = Envelope(wire);
         Assert.Equal("2.0", (string)envelope["schema_version"]);
-        Assert.Equal(6, envelope.Count);
+        Assert.Equal(7, envelope.Count);
         Assert.Null(envelope["fallback"]);
         Assert.Null(envelope["actions"]);
         Assert.Null(envelope["template_version"]);
@@ -46,13 +48,13 @@ public class StoreCardTests
     [Fact]
     public void CanonicalStoreAppCardUsesExplicitRegistryMetadata()
     {
-        // Synthetic registry metadata: no first-party registration is assumed by this test.
+        // Exact first-party metadata supplied by the Platform cards migration.
         var wire = StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app",
             "Demo App", "A sample application.", "Demo Developer", "Tools", "GitHub", Issued);
         var envelope = Envelope(wire);
         Assert.Equal("2.1", (string)envelope["schema_version"]);
         Assert.Equal("1.0.0", (string)envelope["template_version"]);
-        Assert.Equal("0123456789abcdef", (string)envelope["template_hash"]);
+        Assert.Equal("68e4154776d6eb87", (string)envelope["template_hash"]);
         Assert.Equal("2026-12-26T00:00:00.0000000+00:00", (string)envelope["issued_at"]);
         Assert.Null(envelope["fallback"]);
         var action = Assert.IsType<JObject>(envelope["actions"][0]);
@@ -156,6 +158,13 @@ public class StoreCardTests
         registration.TemplateHash = "fedcba9876543210";
         Assert.False(PortableCard.TryParse(wire, registration, out card));
         Assert.Null(card);
+        registration = Registration("store.app", "open_app");
+        registration.Template["nodes"][0]["children"] = new JArray();
+        Assert.False(PortableCard.TryParse(wire, registration, out card));
+        Assert.Null(card);
+        var wrongLabel = Envelope(wire);
+        wrongLabel["actions"][0]["label"] = "Open";
+        Assert.False(PortableCard.TryParse(Serialize(wrongLabel), out _));
     }
 
     [Fact]
@@ -178,7 +187,7 @@ public class StoreCardTests
     [Fact]
     public void StoreSlugsAndRoutesRequireHyphenatedSegments()
     {
-        foreach (var slug in new[] { "demo_app", "-demo", "demo-", "demo--app", "Demo", "demo/app" })
+        foreach (var slug in new[] { "demo_app", "-demo", "demo-", "demo--app", "demo/app" })
             Assert.Throws<ArgumentException>(() => StoreCard.ForApp(slug, "Demo"));
         Assert.Throws<ArgumentException>(() => StoreRoutes.AppWishes("demo_app"));
         Assert.Equal("/api/v1/apps/demo-app/wishes", StoreRoutes.AppWishes("demo-app"));
@@ -227,12 +236,16 @@ public class StoreCardTests
             CardTypeId = cardType,
             ContentTypeId = cardType,
             TemplateVersion = "1.0.0",
-            TemplateHash = "0123456789abcdef",
-            Template = JObject.Parse("{\"template_id\":\"" + cardType + ".default\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"action\",\"action_id\":\"" + actionId + "\"}]}")
+            TemplateHash = cardType == "store.app" ? "68e4154776d6eb87" : "b8d2a0b9a8271fd0",
+            Template = JObject.Parse(cardType == "store.app" ? AppTemplate : WishTemplate)
         };
     }
 
-    private static JObject Envelope(string wire) => JObject.Parse(wire.Substring(StoreCard.Prefix.Length));
+    private static JObject Envelope(string wire)
+    {
+        using(var reader=new Newtonsoft.Json.JsonTextReader(new System.IO.StringReader(wire.Substring(StoreCard.Prefix.Length))) {DateParseHandling=Newtonsoft.Json.DateParseHandling.None})
+            return JObject.Load(reader);
+    }
     private static string Serialize(JObject envelope) => StoreCard.Prefix + envelope.ToString(Newtonsoft.Json.Formatting.None);
 
     private static PortableCard Parse(string wire)

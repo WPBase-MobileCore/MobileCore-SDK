@@ -153,7 +153,7 @@ namespace MegaApp.Sdk.Uwp
             return Prefix+card.ToString(Newtonsoft.Json.Formatting.None);
         }
 
-        private static bool TemplateContainsAction(JObject template,string actionId)
+        internal static bool TemplateContainsAction(JObject template,string actionId)
         {
             if(template==null || !Regex.IsMatch(actionId??"",@"\A[a-z0-9][a-z0-9._-]{0,63}\z"))return false;
             var nodes=template["nodes"] as JArray;
