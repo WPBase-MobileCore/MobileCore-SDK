@@ -4,30 +4,30 @@ using Newtonsoft.Json.Linq;
 
 namespace MegaApp.Sdk.Uwp
 {
-    /// <summary>Builds store.app and store.wish cards for MobileCore Social and other share-capable apps.</summary>
+    /// <summary>Builds portable 2.0 store cards and canonical 2.1 cards from server registry metadata.</summary>
     public static class StoreCard
     {
         public const string Prefix = "[MobileCore Card 2.0]\n";
         public const string StoreWeb = "https://store.wpbase.org";
-        private static readonly Regex SlugPattern = new Regex(@"\A[a-z0-9][a-z0-9_-]{0,79}\z", RegexOptions.CultureInvariant);
+        internal const string SlugPattern = @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z";
+        private static readonly Regex SlugRegex = new Regex(SlugPattern, RegexOptions.CultureInvariant);
 
         public static string ForApp(string slug, string title, string description = null, string sourceLabel = null)
         {
             var clean = (slug ?? string.Empty).Trim().ToLowerInvariant();
-            if (!SlugPattern.IsMatch(clean)) throw new ArgumentException("Invalid store application slug.", nameof(slug));
+            if (!SlugRegex.IsMatch(clean)) throw new ArgumentException("Invalid store application slug.", nameof(slug));
             var name = Clean(title, 200);
             if (name.Length == 0) name = clean;
             var web = StoreWeb + "/Apps/" + clean;
-            var deep = "mobilecore://store/app/" + clean;
             var payload = new JObject
             {
                 ["title"] = name,
                 ["description"] = Clean(description, 500),
-                ["deep_link"] = deep,
+                ["deep_link"] = "mobilecore://store/app/" + clean,
                 ["original_url"] = web,
                 ["source_label"] = Clean(sourceLabel, 80)
             };
-            return Build("mobilecore-store", "store.app", clean, name, web, deep, payload);
+            return Build("mobilecore-store", "store.app", clean, name, web, payload);
         }
 
         public static string ForWish(Guid id, string title, string description = null, string status = null, string linkedSlug = null)
@@ -37,41 +37,121 @@ namespace MegaApp.Sdk.Uwp
             var name = Clean(title, 200);
             if (name.Length == 0) name = "MobileCore 许愿池";
             var web = StoreWeb + "/Wishes/" + cleanId;
-            var deep = "mobilecore://store/wish/" + cleanId;
             var payload = new JObject
             {
                 ["title"] = name,
                 ["description"] = Clean(description, 500),
-                ["deep_link"] = deep,
+                ["deep_link"] = "mobilecore://store/wish/" + cleanId,
                 ["original_url"] = web,
                 ["status"] = Clean(status, 40)
             };
             var slug = (linkedSlug ?? string.Empty).Trim().ToLowerInvariant();
-            if (SlugPattern.IsMatch(slug)) payload["linked_app_slug"] = slug;
-            return Build("mobilecore-social", "store.wish", cleanId, name, web, deep, payload);
+            if (SlugRegex.IsMatch(slug)) payload["linked_app_slug"] = slug;
+            return Build("mobilecore-social", "store.wish", cleanId, name, web, payload);
+        }
+
+        /// <summary>Builds a canonical card using metadata returned by GET /api/v2/cards/{appId}/store.app.</summary>
+        public static string ForAppV21(MegaCardType registration, string actionId, string slug,
+            string title, string description = null, string sourceLabel = null, DateTimeOffset? issuedAt = null)
+        {
+            var clean=(slug ?? string.Empty).Trim().ToLowerInvariant();
+            if(!SlugRegex.IsMatch(clean))throw new ArgumentException("Invalid store application slug.",nameof(slug));
+            var name=Clean(title,200);
+            if(name.Length==0)name=clean;
+            var payload=new JObject
+            {
+                ["title"]=name,["description"]=Clean(description,500),
+                ["original_url"]=StoreWeb+"/Apps/"+clean,["source_label"]=Clean(sourceLabel,80)
+            };
+            var action=new JObject
+            {
+                ["action_id"]=actionId,["label"]=Clean(name,80),["uri"]="mobilecore://store/app/"+clean,
+                ["requires_installed_app"]=true
+            };
+            return BuildV21(registration,"store.app",clean,name,StoreWeb+"/Apps/"+clean,payload,action,issuedAt);
+        }
+
+        /// <summary>Builds a canonical card using metadata returned by GET /api/v2/cards/{appId}/store.wish.</summary>
+        public static string ForWishV21(MegaCardType registration, string actionId, Guid id,
+            string title, string description = null, string status = null, string linkedSlug = null,
+            DateTimeOffset? issuedAt = null)
+        {
+            if(id==Guid.Empty)throw new ArgumentException("A wish identifier is required.",nameof(id));
+            var cleanId=id.ToString("D");
+            var name=Clean(title,200);
+            if(name.Length==0)name="MobileCore 许愿池";
+            var payload=new JObject
+            {
+                ["title"]=name,["description"]=Clean(description,500),["status"]=Clean(status,40)
+            };
+            var slug=(linkedSlug ?? string.Empty).Trim().ToLowerInvariant();
+            if(SlugRegex.IsMatch(slug))payload["linked_app_slug"]=slug;
+            var action=new JObject
+            {
+                ["action_id"]=actionId,["label"]=Clean(name,80),["uri"]="mobilecore://store/wish/"+cleanId,
+                ["requires_installed_app"]=true
+            };
+            return BuildV21(registration,"store.wish",cleanId,name,StoreWeb+"/Wishes/"+cleanId,payload,action,issuedAt);
         }
 
         private static string Build(string providerAppId, string cardType, string contentId, string title,
-            string web, string deep, JObject payload)
+            string web, JObject payload)
         {
             var card = new JObject
             {
-                ["schema_version"] = "2.1",
-                ["app_id"] = providerAppId,
-                ["card_type_id"] = cardType,
-                ["content_ref"] = new JObject
-                {
-                    ["app_id"] = providerAppId,
-                    ["content_type_id"] = cardType,
-                    ["provider_content_id"] = contentId
-                },
+                ["schema_version"] = "2.0",
+                ["app_id"] = providerAppId,["card_type_id"] = cardType,
+                ["content_ref"] = new JObject {["app_id"]=providerAppId,["content_type_id"]=cardType,["provider_content_id"]=contentId},
                 ["fallback_title"] = title,
                 ["fallback_url"] = web,
-                ["fallback"] = new JObject { ["title"] = title, ["url"] = web },
-                ["payload"] = payload,
-                ["actions"] = new JArray(new JObject { ["type"] = "open", ["uri"] = deep })
+                ["payload"] = payload
             };
             return Prefix + card.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        private static string BuildV21(MegaCardType registration,string cardType,string contentId,
+            string title,string web,JObject payload,JObject action,DateTimeOffset? issuedAt)
+        {
+            if(registration==null)throw new ArgumentNullException(nameof(registration));
+            if(!Regex.IsMatch(registration.AppId??"",@"\A[a-z0-9][a-z0-9._-]*\z"))
+                throw new ArgumentException("Use canonical card-type metadata from the server registry.",nameof(registration));
+            if(registration.CardTypeId!=cardType || registration.ContentTypeId!=cardType)
+                throw new ArgumentException("The registered card type does not match this store card.",nameof(registration));
+            if(!Regex.IsMatch(registration.TemplateVersion??"",@"\A[0-9]+\.[0-9]+\.[0-9]+\z") ||
+                !Regex.IsMatch(registration.TemplateHash??"",@"\A[0-9a-f]{16}\z"))
+                throw new ArgumentException("The registry template version/hash is missing or invalid.",nameof(registration));
+            if(!TemplateContainsAction(registration.Template,(string)action["action_id"]))
+                throw new ArgumentException("The action is not declared by the registered template.",nameof(action));
+            var card=new JObject
+            {
+                ["schema_version"]="2.1",["app_id"]=registration.AppId,["card_type_id"]=cardType,
+                ["template_version"]=registration.TemplateVersion,["template_hash"]=registration.TemplateHash,
+                ["content_ref"]=new JObject {["app_id"]=registration.AppId,["content_type_id"]=cardType,["provider_content_id"]=contentId},
+                ["payload"]=payload,["fallback_title"]=title,["fallback_url"]=web,
+                ["actions"]=new JArray(action),["issued_at"]=(issuedAt??DateTimeOffset.UtcNow).ToString("o",System.Globalization.CultureInfo.InvariantCulture)
+            };
+            return Prefix+card.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        private static bool TemplateContainsAction(JObject template,string actionId)
+        {
+            if(template==null || !Regex.IsMatch(actionId??"",@"\A[a-z0-9][a-z0-9._-]{0,63}\z"))return false;
+            var nodes=template["nodes"] as JArray;
+            return nodes!=null && NodesContainAction(nodes,actionId,0);
+        }
+
+        private static bool NodesContainAction(JArray nodes,string actionId,int depth)
+        {
+            if(depth>16)return false;
+            foreach(var node in nodes)
+            {
+                var item=node as JObject;
+                if(item==null)continue;
+                if((string)item["type"]=="action" && (string)item["action_id"]==actionId)return true;
+                var children=item["children"] as JArray;
+                if(children!=null && NodesContainAction(children,actionId,depth+1))return true;
+            }
+            return false;
         }
 
         private static string Clean(string value, int limit)
@@ -99,7 +179,9 @@ namespace MegaApp.Sdk.Uwp
         public static string AppWishes(string idOrSlug)
         {
             var value = (idOrSlug ?? string.Empty).Trim();
-            if (value.Length == 0 || value.Length > 160) throw new ArgumentException("An application id or slug is required.", nameof(idOrSlug));
+            Guid id;
+            if ((!Guid.TryParseExact(value,"D",out id) || id==Guid.Empty) && !SlugRegex.IsMatch(value))
+                throw new ArgumentException("An application id or hyphenated slug is required.", nameof(idOrSlug));
             return "/api/v1/apps/" + Uri.EscapeDataString(value) + "/wishes";
         }
 

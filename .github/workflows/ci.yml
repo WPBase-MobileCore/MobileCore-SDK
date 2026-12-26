@@ -27,6 +27,10 @@ jobs:
       # Let the runner discover an installed UAP SDK. The project build script
       # still enforces its own target/minimum versions and dependency assertions.
       target-sdk: auto
+      # VS2017 15.9 + UAP 15063 + Windows Mobile Extension SDK are required by
+      # this library. VS2022 selects a newer UAP toolchain and fails .NET Native.
+      # Keep these labels aligned with the protected release workflow.
+      runner-labels: '["self-hosted", "Windows", "UWP-2017"]'
       expected-min-version: '10.0.10240.0'
       test-command: ''
       artifact-name: mobilecore-sdk

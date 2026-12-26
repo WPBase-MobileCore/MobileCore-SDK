@@ -22,7 +22,7 @@ namespace MegaApp.Sdk.Uwp
     public static class UpdateProtocol
     {
         internal static bool ValidSlug(string slug) =>
-            slug != null && Regex.IsMatch(slug, @"\A[a-z0-9][a-z0-9_-]{0,79}\z");
+            slug != null && Regex.IsMatch(slug, StoreCard.SlugPattern);
 
         public static Uri StoreUri(string slug, bool web)
         {

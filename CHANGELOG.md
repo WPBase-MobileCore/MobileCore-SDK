@@ -6,7 +6,8 @@
 
 - 添加 Windows UWP ARM/x86 与桌面协议测试 GitHub Actions，调用组织共享工作流。
 - 补齐 AGENTS、SECURITY、CODEOWNERS、Issue/PR 模板及编辑器和忽略规则。
-- 新增 `StoreCard`、`StoreRoutes`、商店卡片 schema 2.1 解析与严格商店域名校验，并把许愿池、依赖组件和分类路径路由到 Store 服务。
+- 新增 `StoreCard`、`StoreRoutes`、portable 2.0 商店卡片、基于服务端注册元数据的 canonical 2.1 构建/严格解析，并把许愿池、依赖组件和分类路径路由到 Store 服务。
+- SDK UWP CI 使用发布流程相同的 `self-hosted` / `Windows` / `UWP-2017` runner，保留 VS2017、UAP15063、10240 最低版本及原有依赖断言。
 
 ### Changed
 
