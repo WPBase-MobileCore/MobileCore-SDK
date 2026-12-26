@@ -1,0 +1,346 @@
+{
+  "fixture_version": "2.0",
+  "description": "Shared cross-platform conformance fixtures for Platform, SDK, Social UWP, and Social Android Dynamic Card Engine.",
+  "pinned_first_party_templates": {
+    "store.app.default": {
+      "raw_json": "{\"nodes\": [{\"type\": \"stack\", \"children\": [{\"type\": \"image\", \"field\": \"iconUrl\", \"aspect\": \"square\"}, {\"type\": \"text\", \"field\": \"name\", \"style\": \"title\", \"max_lines\": 2}, {\"type\": \"text\", \"field\": \"shortDescription\", \"style\": \"body\", \"max_lines\": 3}, {\"type\": \"text\", \"field\": \"developerName\", \"style\": \"caption\"}, {\"type\": \"badge\", \"field\": \"categoryName\"}, {\"type\": \"action\", \"style\": \"primary\", \"action_id\": \"open_app\", \"label_field\": \"name\"}], \"direction\": \"vertical\"}], \"version\": \"1.0.0\", \"template_id\": \"store.app.default\"}",
+      "expected_hash": "68e4154776d6eb87",
+      "expected_version": "1.0.0",
+      "expected_protocol_version": 1
+    },
+    "store.wish.default": {
+      "raw_json": "{\"nodes\": [{\"type\": \"stack\", \"children\": [{\"type\": \"badge\", \"field\": \"statusLabel\"}, {\"type\": \"text\", \"field\": \"title\", \"style\": \"title\", \"max_lines\": 2}, {\"type\": \"text\", \"field\": \"description\", \"style\": \"body\", \"max_lines\": 4}, {\"type\": \"text\", \"field\": \"requestTypeLabel\", \"style\": \"caption\"}, {\"type\": \"text\", \"field\": \"categoryName\", \"style\": \"caption\"}, {\"type\": \"text\", \"field\": \"authorDisplayName\", \"style\": \"caption\"}, {\"type\": \"action\", \"style\": \"primary\", \"action_id\": \"open_wish\", \"label_field\": \"title\"}], \"direction\": \"vertical\"}], \"version\": \"1.0.0\", \"template_id\": \"store.wish.default\"}",
+      "expected_hash": "b8d2a0b9a8271fd0",
+      "expected_version": "1.0.0",
+      "expected_protocol_version": 1
+    }
+  },
+  "valid_templates": [
+    {
+      "name": "third-party-weather-v1",
+      "raw_json": "{\"template_id\":\"acme.weather.v1\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"badge\",\"field\":\"condition\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"max_lines\":1},{\"type\":\"text\",\"field\":\"summary\",\"style\":\"body\",\"max_lines\":3},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label_field\":\"city\",\"style\":\"primary\"}]}",
+      "expected_hash": "df9a6d2098865d29",
+      "expected_protocol_version": 1,
+      "expected_actions": [
+        "open_forecast"
+      ]
+    },
+    {
+      "name": "third-party-weather-v2-all-14-nodes",
+      "raw_json": "{\"template_id\":\"acme.weather.v2\",\"version\":\"2.0.0\",\"protocol_version\":2,\"nodes\":[{\"type\":\"stack\",\"direction\":\"horizontal\",\"spacing\":8,\"align\":\"center\",\"children\":[{\"type\":\"icon\",\"name\":\"location\",\"size\":\"md\",\"tone\":\"accent\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"weight\":\"bold\",\"max_lines\":1},{\"type\":\"badge\",\"field\":\"condition\",\"tone\":\"accent\"}]},{\"type\":\"text\",\"field\":\"summary\",\"style\":\"body\",\"max_lines\":3},{\"type\":\"divider\",\"spacing\":6},{\"type\":\"grid\",\"columns\":2,\"spacing\":8,\"children\":[{\"type\":\"metric\",\"label\":\"温度\",\"field\":\"tempC\",\"unit\":\"°C\",\"tone\":\"accent\"},{\"type\":\"metric\",\"label\":\"湿度\",\"field\":\"humidity\",\"unit\":\"%\",\"tone\":\"default\"}]},{\"type\":\"key_value\",\"label\":\"空气质量\",\"field\":\"aqiLabel\",\"tone\":\"success\"},{\"type\":\"progress\",\"value_field\":\"uvIndex\",\"min\":0,\"max\":11,\"label\":\"紫外线指数\",\"tone\":\"warning\"},{\"type\":\"spacer\",\"size\":\"sm\"},{\"type\":\"stack\",\"direction\":\"horizontal\",\"spacing\":8,\"children\":[{\"type\":\"avatar\",\"field\":\"station.avatarUrl\",\"name_field\":\"station.name\",\"size\":\"sm\"},{\"type\":\"text\",\"field\":\"station.name\",\"style\":\"caption\",\"tone\":\"muted\"}]},{\"type\":\"image_gallery\",\"field\":\"radarImages\",\"columns\":2,\"aspect\":\"wide\",\"max_items\":2},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label\":\"查看完整预报\",\"style\":\"primary\",\"icon\":\"open\"},{\"type\":\"action\",\"action_id\":\"copy_link\",\"label\":\"复制链接\",\"style\":\"secondary\",\"icon\":\"copy\"}]}",
+      "expected_hash": "d5c2360b5fa45485",
+      "expected_protocol_version": 2,
+      "expected_actions": [
+        "open_forecast",
+        "copy_link"
+      ]
+    },
+    {
+      "name": "third-party-weather-v2-updated",
+      "raw_json": "{\"template_id\":\"acme.weather.v2\",\"version\":\"2.1.0\",\"protocol_version\":2,\"nodes\":[{\"type\":\"badge\",\"field\":\"condition\",\"tone\":\"success\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"weight\":\"bold\",\"max_lines\":1},{\"type\":\"metric\",\"label\":\"当前气温\",\"field\":\"tempC\",\"unit\":\"°C\",\"tone\":\"accent\"},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label\":\"打开气象站\",\"style\":\"primary\",\"icon\":\"open\"}]}",
+      "expected_hash": "f84605a16661800e",
+      "expected_protocol_version": 2,
+      "expected_actions": [
+        "open_forecast"
+      ]
+    }
+  ],
+  "invalid_templates": [
+    {
+      "name": "xaml-injection",
+      "raw_json": "{\"template_id\":\"bad.xaml\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"xaml\",\"source\":\"<Button/>\"}]}"
+    },
+    {
+      "name": "html-injection",
+      "raw_json": "{\"template_id\":\"bad.html\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"html\",\"text\":\"<script>alert(1)</script>\"}]}"
+    },
+    {
+      "name": "script-event-handler",
+      "raw_json": "{\"template_id\":\"bad.attr\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"text\",\"field\":\"title\",\"on_click\":\"alert(1)\"}]}"
+    },
+    {
+      "name": "javascript-image-url",
+      "raw_json": "{\"template_id\":\"bad.img\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"image\",\"url\":\"javascript:alert(1)\"}]}"
+    },
+    {
+      "name": "http-image-url",
+      "raw_json": "{\"template_id\":\"bad.httpimg\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"image\",\"url\":\"http://cdn.example.com/a.png\"}]}"
+    },
+    {
+      "name": "loopback-image-url",
+      "raw_json": "{\"template_id\":\"bad.loopimg\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"image\",\"url\":\"https://127.0.0.1/a.png\"}]}"
+    },
+    {
+      "name": "unsupported-icon",
+      "raw_json": "{\"template_id\":\"bad.icon\",\"version\":\"1.0.0\",\"protocol_version\":2,\"nodes\":[{\"type\":\"icon\",\"name\":\"../../etc/passwd\"}]}"
+    },
+    {
+      "name": "protocol-version-downgrade-lie",
+      "raw_json": "{\"template_id\":\"bad.proto\",\"version\":\"1.0.0\",\"protocol_version\":1,\"nodes\":[{\"type\":\"metric\",\"label\":\"T\",\"value\":\"1\"}]}"
+    },
+    {
+      "name": "depth-exceeds-8",
+      "raw_json": "{\"template_id\":\"bad.deep\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"stack\",\"children\":[{\"type\":\"text\",\"text\":\"too deep\"}]}]}]}]}]}]}]}]}]}"
+    }
+  ],
+  "zero_client_update_scenario": {
+    "app_id": "acme-weather",
+    "app_name": "Acme Weather Station",
+    "card_type_id": "weather.forecast",
+    "content_type_id": "weather.forecast",
+    "protocol_uris": [
+      "acmeweather://"
+    ],
+    "allowed_domains": [
+      "weather.acme.example"
+    ],
+    "v1_template_raw": "{\"template_id\":\"acme.weather.v1\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"badge\",\"field\":\"condition\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"max_lines\":1},{\"type\":\"text\",\"field\":\"summary\",\"style\":\"body\",\"max_lines\":3},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label_field\":\"city\",\"style\":\"primary\"}]}",
+    "v1_template_hash": "df9a6d2098865d29",
+    "v2_template_raw": "{\"template_id\":\"acme.weather.v2\",\"version\":\"2.0.0\",\"protocol_version\":2,\"nodes\":[{\"type\":\"stack\",\"direction\":\"horizontal\",\"spacing\":8,\"align\":\"center\",\"children\":[{\"type\":\"icon\",\"name\":\"location\",\"size\":\"md\",\"tone\":\"accent\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"weight\":\"bold\",\"max_lines\":1},{\"type\":\"badge\",\"field\":\"condition\",\"tone\":\"accent\"}]},{\"type\":\"text\",\"field\":\"summary\",\"style\":\"body\",\"max_lines\":3},{\"type\":\"divider\",\"spacing\":6},{\"type\":\"grid\",\"columns\":2,\"spacing\":8,\"children\":[{\"type\":\"metric\",\"label\":\"温度\",\"field\":\"tempC\",\"unit\":\"°C\",\"tone\":\"accent\"},{\"type\":\"metric\",\"label\":\"湿度\",\"field\":\"humidity\",\"unit\":\"%\",\"tone\":\"default\"}]},{\"type\":\"key_value\",\"label\":\"空气质量\",\"field\":\"aqiLabel\",\"tone\":\"success\"},{\"type\":\"progress\",\"value_field\":\"uvIndex\",\"min\":0,\"max\":11,\"label\":\"紫外线指数\",\"tone\":\"warning\"},{\"type\":\"spacer\",\"size\":\"sm\"},{\"type\":\"stack\",\"direction\":\"horizontal\",\"spacing\":8,\"children\":[{\"type\":\"avatar\",\"field\":\"station.avatarUrl\",\"name_field\":\"station.name\",\"size\":\"sm\"},{\"type\":\"text\",\"field\":\"station.name\",\"style\":\"caption\",\"tone\":\"muted\"}]},{\"type\":\"image_gallery\",\"field\":\"radarImages\",\"columns\":2,\"aspect\":\"wide\",\"max_items\":2},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label\":\"查看完整预报\",\"style\":\"primary\",\"icon\":\"open\"},{\"type\":\"action\",\"action_id\":\"copy_link\",\"label\":\"复制链接\",\"style\":\"secondary\",\"icon\":\"copy\"}]}",
+    "v2_template_hash": "d5c2360b5fa45485",
+    "v2_updated_template_raw": "{\"template_id\":\"acme.weather.v2\",\"version\":\"2.1.0\",\"protocol_version\":2,\"nodes\":[{\"type\":\"badge\",\"field\":\"condition\",\"tone\":\"success\"},{\"type\":\"text\",\"field\":\"city\",\"style\":\"title\",\"weight\":\"bold\",\"max_lines\":1},{\"type\":\"metric\",\"label\":\"当前气温\",\"field\":\"tempC\",\"unit\":\"°C\",\"tone\":\"accent\"},{\"type\":\"action\",\"action_id\":\"open_forecast\",\"label\":\"打开气象站\",\"style\":\"primary\",\"icon\":\"open\"}]}",
+    "v2_updated_template_hash": "f84605a16661800e",
+    "payload": {
+      "city": "武汉",
+      "condition": "晴转多云",
+      "summary": "今日微风舒适，适合户外骑行与江滩漫步。",
+      "tempC": 23,
+      "humidity": 54,
+      "aqiLabel": "优 · AQI 32",
+      "uvIndex": 5,
+      "station": {
+        "name": "东湖观测站",
+        "avatarUrl": "https://weather.acme.example/assets/station.png"
+      },
+      "radarImages": [
+        "https://weather.acme.example/radar/wuhan-1.png",
+        "https://weather.acme.example/radar/wuhan-2.png"
+      ]
+    },
+    "envelope": {
+      "schema_version": "2.1",
+      "app_id": "acme-weather",
+      "card_type_id": "weather.forecast",
+      "template_version": "2.0.0",
+      "template_hash": "d5c2360b5fa45485",
+      "content_ref": {
+        "app_id": "acme-weather",
+        "content_type_id": "weather.forecast",
+        "provider_content_id": "wuhan-2026-12-26"
+      },
+      "payload": {
+        "city": "武汉",
+        "condition": "晴转多云",
+        "summary": "今日微风舒适，适合户外骑行与江滩漫步。",
+        "tempC": 23,
+        "humidity": 54,
+        "aqiLabel": "优 · AQI 32",
+        "uvIndex": 5,
+        "station": {
+          "name": "东湖观测站",
+          "avatarUrl": "https://weather.acme.example/assets/station.png"
+        },
+        "radarImages": [
+          "https://weather.acme.example/radar/wuhan-1.png",
+          "https://weather.acme.example/radar/wuhan-2.png"
+        ]
+      },
+      "fallback_title": "武汉 · 晴转多云 23°C",
+      "fallback_url": "https://weather.acme.example/forecast/wuhan",
+      "actions": [
+        {
+          "action_id": "open_forecast",
+          "label": "查看完整预报",
+          "uri": "acmeweather://forecast/wuhan",
+          "requires_installed_app": true,
+          "kind": "open_app",
+          "fallback_url": "https://weather.acme.example/forecast/wuhan"
+        },
+        {
+          "action_id": "copy_link",
+          "label": "复制链接",
+          "uri": "https://weather.acme.example/forecast/wuhan",
+          "requires_installed_app": false,
+          "kind": "copy"
+        }
+      ],
+      "issued_at": "2026-12-26T08:00:00Z",
+      "expires_at": null
+    }
+  },
+  "security_action_vectors": [
+    {
+      "name": "valid-registered-protocol",
+      "uri": "acmeweather://forecast/wuhan",
+      "protocols": [
+        "acmeweather://"
+      ],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": true
+    },
+    {
+      "name": "valid-approved-https",
+      "uri": "https://weather.acme.example/forecast/wuhan",
+      "protocols": [
+        "acmeweather://"
+      ],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": true
+    },
+    {
+      "name": "valid-subdomain-https",
+      "uri": "https://cdn.weather.acme.example/forecast/wuhan",
+      "protocols": [
+        "acmeweather://"
+      ],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": true
+    },
+    {
+      "name": "reject-unregistered-scheme",
+      "uri": "evilapp://steal/token",
+      "protocols": [
+        "acmeweather://"
+      ],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-unapproved-domain",
+      "uri": "https://phishing.evil.example/forecast/wuhan",
+      "protocols": [
+        "acmeweather://"
+      ],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-file-scheme",
+      "uri": "file:///C:/Windows/System32/cmd.exe",
+      "protocols": [
+        "file://"
+      ],
+      "allowed_domains": [],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-javascript-scheme",
+      "uri": "javascript:alert(1)",
+      "protocols": [
+        "javascript://"
+      ],
+      "allowed_domains": [],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-ms-settings-scheme",
+      "uri": "ms-settings:privacy",
+      "protocols": [
+        "ms-settings://"
+      ],
+      "allowed_domains": [],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-intent-scheme",
+      "uri": "intent://scan/#Intent;end",
+      "protocols": [
+        "intent://"
+      ],
+      "allowed_domains": [],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-path-traversal",
+      "uri": "https://weather.acme.example/forecast/../admin",
+      "protocols": [],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-encoded-traversal",
+      "uri": "https://weather.acme.example/forecast/%2e%2e/admin",
+      "protocols": [],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-userinfo-obfuscation",
+      "uri": "https://weather.acme.example@evil.example/x",
+      "protocols": [],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-loopback-https",
+      "uri": "https://127.0.0.1/admin",
+      "protocols": [],
+      "allowed_domains": [],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-non-default-port",
+      "uri": "https://weather.acme.example:8443/forecast",
+      "protocols": [],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    },
+    {
+      "name": "reject-http-cleartext",
+      "uri": "http://weather.acme.example/forecast",
+      "protocols": [],
+      "allowed_domains": [
+        "weather.acme.example"
+      ],
+      "expected_allowed": false
+    }
+  ],
+  "ecosystem_cards": [
+    {
+      "name": "maps-multi-waypoint-route",
+      "card_type_id": "amap.route",
+      "app_id": "mobilecore-maps-uwp",
+      "deep_link": "mobilecore-maps://share/v1/drive/30.508000/114.390000/5YWJ6LC35bm_5Zy6/30.544000/114.305000/6buE6bmk5qW8?via=place/30.530000/114.355000/5Lic5rmW",
+      "fallback_url": "https://uri.amap.com/navigation?to=114.39,30.508"
+    },
+    {
+      "name": "voyage-video",
+      "card_type_id": "bilibili.video",
+      "app_id": "mobilecore-voyage-uwp",
+      "deep_link": "voyage://video/BV1xx411c7mD/1",
+      "fallback_url": "https://www.bilibili.com/video/BV1xx411c7mD"
+    },
+    {
+      "name": "petrichor-track",
+      "card_type_id": "petrichor.track",
+      "app_id": "mobilecore-petrichor-uwp",
+      "deep_link": "petrichor://track/42001",
+      "fallback_url": "https://music.mobilecore.win/track/42001"
+    },
+    {
+      "name": "web-link",
+      "card_type_id": "web.link",
+      "app_id": "mobilecore-social-android",
+      "deep_link": "",
+      "fallback_url": "https://docs.mobilecore.win/cards"
+    }
+  ]
+}
