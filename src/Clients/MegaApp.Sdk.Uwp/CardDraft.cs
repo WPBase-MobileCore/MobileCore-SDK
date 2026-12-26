@@ -17,7 +17,12 @@ namespace MegaApp.Sdk.Uwp
             if(!PortableCard.TryParse(wire,out value)||value.Link==null)throw new ArgumentException("Invalid share.");
             var source=JObject.Parse(value.Wire.Substring(PortableCard.Marker.Length));
             string app=(string)source["app_id"];
-            var content=new MegaContentRef(app,value.Type,Guid.NewGuid().ToString("N"));
+            var providerId=Guid.NewGuid().ToString("N");
+            if(value.Type=="store.app" && value.Link!=null && value.Link.StartsWith("mobilecore://store/app/",StringComparison.Ordinal))
+                providerId=value.Link.Substring("mobilecore://store/app/".Length);
+            else if(value.Type=="store.wish" && value.Link!=null && value.Link.StartsWith("mobilecore://store/wish/",StringComparison.Ordinal))
+                providerId=value.Link.Substring("mobilecore://store/wish/".Length);
+            var content=new MegaContentRef(app,value.Type,providerId);
             var payload=new JObject();
             foreach(var pair in value.Payload)
                 if(pair.Value.Type==JTokenType.String)payload[pair.Key]=pair.Value;

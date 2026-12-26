@@ -11,7 +11,7 @@ permissions:
 jobs:
   uwp:
     name: UWP ARM/x86 Release
-    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@36327ee26902137ad9198056e95c49dede39d95e
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@39af0970e6da9e59f364f60a43734b26b0b9ac8d
     with:
       # The shared workflow validates the APPX-producing host manifest. The SDK
       # class library itself has no Package.appxmanifest; build-sdk.ps1 builds both.
@@ -27,13 +27,17 @@ jobs:
       # Let the runner discover an installed UAP SDK. The project build script
       # still enforces its own target/minimum versions and dependency assertions.
       target-sdk: auto
+      # VS2017 15.9 + UAP 15063 + Windows Mobile Extension SDK are required by
+      # this library. VS2022 selects a newer UAP toolchain and fails .NET Native.
+      # Keep these labels aligned with the protected release workflow.
+      runner-labels: '["self-hosted", "Windows", "UWP-2017"]'
       expected-min-version: '10.0.10240.0'
       test-command: ''
       artifact-name: mobilecore-sdk
 
   protocol-tests:
     name: Desktop protocol tests
-    uses: WPBase-MobileCore/.github/.github/workflows/dotnet-ci.yml@36327ee26902137ad9198056e95c49dede39d95e
+    uses: WPBase-MobileCore/.github/.github/workflows/dotnet-ci.yml@39af0970e6da9e59f364f60a43734b26b0b9ac8d
     with:
       project: tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj
       test-commands: '["dotnet test tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj --configuration Release --no-build --nologo"]'

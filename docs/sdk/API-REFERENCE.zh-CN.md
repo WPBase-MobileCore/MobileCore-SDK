@@ -111,6 +111,26 @@
 | `ErrorReceived` | 服务端错误/授权撤销 |
 | `StateChanged` | 连接状态 |
 
+## StoreCard / StoreRoutes / PortableCard
+
+| 成员 | 说明 |
+|---|---|
+| `StoreCard.ForApp(slug, title, description, sourceLabel)` | 生成 portable schema 2.0 `store.app` 文本，含原生深链和 HTTPS 回退；不是 v2 协议信封 |
+| `StoreCard.ForWish(id, title, description, status, linkedSlug)` | 生成 portable schema 2.0 `store.wish` 文本 |
+| `StoreCard.ForAppV21(registration, emitterAppId, slug, title, shortDescription, developerName, categoryName, ...)` | 用 `GetCardTypeAsync` 返回的已注册模板元数据生成 canonical 2.1 `store.app`；`emitterAppId` 必须等于认证主体和注册元数据 app_id |
+| `StoreCard.ForWishV21(registration, emitterAppId, id, title, description, statusLabel, requestTypeLabel, categoryName, authorDisplayName, targetPlatforms, ...)` | 用已注册模板元数据生成 canonical 2.1 `store.wish`；目标平台为 1–6 个 `string[]` |
+| `PortableCard.TryParse(text, out card)` | 分别解析 portable 2.0 与 canonical 2.1。canonical 必须有 `template_version`、`template_hash`、`issued_at`、`content_ref` 和含 `action_id/label/uri` 的 actions；拒绝未知字段、缺失字段和类型-only action |
+
+| `StoreRoutes` | 生成 `/api/v1/wishes`、`/api/v1/dependencies`、`/api/v1/categories` 及关联应用许愿路径 |
+| `ServiceDirectory.Route(path)` | `/api/v1/wishes/`、`/api/v1/dependencies/`、`/api/v1/categories/` 和 Store 管理路径路由到 `MobileService.Store` |
+| `CardDraft.CreateAsync(client, wire, ct)` | 为卡片创建分享草稿；`store.app`/`store.wish` 使用 slug/GUID 作为 `provider_content_id` |
+
+`/api/v1/developer/ownership-claims` 与 `/api/v1/developer/apps/{id}/ownership-claims` 路由到 Store，但属于开发者/管理员所有权声明流程；SDK 本轮不增加未核验的 typed 公共方法，调用方应使用已认证的 `SendRawAsync` 并遵循服务端授权与请求契约。
+
+Canonical 构建器要求 `MegaCardType` 来自认证的 `GET /api/v2/cards/{appId}/{cardTypeId}`，并确认所选 `actionId` 存在于模板节点中、模板 `version` 与元数据 `template_version` 相同。第一方模板为 `store.app.default` / `store.wish.default`，版本 `1.0.0`，哈希分别为 `68e4154776d6eb87` / `b8d2a0b9a8271fd0`；动作 ID 为 `open_app` / `open_wish`，标签分别为“在 Store 中打开” / “查看许愿”。模板哈希由服务端按原始存储 JSON 计算；GET 可能重新序列化空白，因此 SDK 只接受 16 位小写哈希并原样写入信封，不能用响应 `JObject` 重算。`PortableCard.TryParse(text, registration, out card)` 可把信封与同一认证元数据的 app/type/version/hash 固定比较；服务端契约测试负责证明元数据哈希匹配存储定义。商店 slug 严格为 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。
+
+卡片深链只能来自固定商店命名空间。打开时先尝试原生 Store 深链，失败后回退到已验证 HTTPS 页面；不要接受任意外部主机、用户信息、查询串或路径穿越。
+
 ## ShareEnvelope / MegaSystemShare
 
 - `ShareEnvelope.TryParse(json, out envelope)` 校验 `schema_version=2.0`、
