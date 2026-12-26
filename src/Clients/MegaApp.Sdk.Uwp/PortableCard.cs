@@ -50,9 +50,9 @@ namespace MegaApp.Sdk.Uwp
                 if(schema=="2.1" && !TryValidateEnvelope(o,type,title,ref web))return false;
                 Uri url;
                 if(!Uri.TryCreate(web,UriKind.Absolute,out url)||url.Scheme!="https"||!url.IsDefaultPort||url.UserInfo.Length>0)web=null;
-                var deep=schema=="2.1" ? StoreActionUri(o,type) : (string)p["deep_link"]??"";
-                bool safe=false;
                 var isStore=type=="store.app"||type=="store.wish";
+                var deep=schema=="2.1" ? (isStore ? StoreActionUri(o,type) : FirstActionUri(o)) : (string)p["deep_link"]??"";
+                bool safe=false;
                 if(isStore) {
                     if(schema!="2.0" && schema!="2.1")return false;
                     if(schema=="2.0")
@@ -70,15 +70,34 @@ namespace MegaApp.Sdk.Uwp
                     if(!webSafe || !deepSafe)return false;
                     if(schema=="2.1" && !StoreReferenceMatches(o,type,deep,web))return false;
                     safe=true;
+                } else if(schema=="2.1") {
+                    if(expectedRegistration!=null)
+                    {
+                        if(!DynamicCardProtocol.TryVerifyCardType(expectedRegistration,out _))return false;
+                        foreach(var action in (JArray)o["actions"])
+                        {
+                            var actionId=(string)action["action_id"];
+                            var actionUri=(string)action["uri"];
+                            var actionKind=(string)action["kind"];
+                            if(!StoreCard.TemplateContainsAction(expectedRegistration.Template,actionId))return false;
+                            if(!DynamicCardProtocol.TryValidateActionUri(actionUri,actionKind,expectedRegistration.ProtocolUris,expectedRegistration.AllowedDomains,out _))return false;
+                        }
+                        safe=!string.IsNullOrEmpty(deep);
+                    }
+                    else
+                    {
+                        safe=DynamicCardProtocol.IsSafeHttpsUrl(deep);
+                    }
                 } else {
                     safe=schema=="2.0" && (
                         ((type=="amap.place"||type=="amap.route") && Regex.IsMatch(deep,@"\Amobilecore-maps://share/v1/[a-zA-Z0-9._/-]{1,1300}(?:\?via=[a-zA-Z0-9._/-]{1,480})?\z")) ||
                         ((type=="bilibili.video"||type=="bilibili.episode"||type=="bilibili.live") && Regex.IsMatch(deep,@"\Avoyage://(?:video/BV[A-Za-z0-9]{10}/[1-9][0-9]{0,3}|episode/[1-9][0-9]{0,17}/BV[A-Za-z0-9]{10}/[1-9][0-9]{0,3}|live/[1-9][0-9]{0,17})\z")) ||
-                        ((type=="petrichor.track"||type=="petrichor.album"||type=="petrichor.song") && Regex.IsMatch(deep,@"\Apetrichor://(?:song|track|album)/[0-9]{1,18}\z")));
+                        ((type=="petrichor.track"||type=="petrichor.album"||type=="petrichor.song") && Regex.IsMatch(deep,@"\Apetrichor://(?:song|track|album)/[0-9]{1,18}\z")) ||
+                        (type=="web.link" && web!=null));
                 }
-                var description=(string)p["description"]??"";
+                var description=(string)p["description"]??(string)p["shortDescription"]??(string)p["summary"]??"";
                 result=new PortableCard {Wire=text.Substring(i),Comment=text.Substring(0,i).Trim(),Title=title,Type=type,
-                    Payload=p,Description=description.Length>500?description.Substring(0,500):description,Web=web,Link=safe?deep:null};
+                    Payload=p,Description=description.Length>500?description.Substring(0,500):description,Web=web,Link=safe?(type=="web.link"?web:deep):null};
                 if(schema=="2.1" && expectedRegistration!=null &&
                     ((string)o["app_id"]!=expectedRegistration.AppId || type!=expectedRegistration.CardTypeId ||
                     (string)o["template_version"]!=expectedRegistration.TemplateVersion ||
@@ -138,7 +157,8 @@ namespace MegaApp.Sdk.Uwp
                     !Uri.TryCreate(uri,UriKind.Absolute,out parsed)||!Regex.IsMatch(uri,@"\A[a-z][a-z0-9+.-]*://"))return false;
                 if(item["requires_installed_app"]!=null && item["requires_installed_app"].Type!=JTokenType.Boolean)return false;
                 foreach(var name in item.Properties())
-                    if(name.Name!="action_id" && name.Name!="label" && name.Name!="uri" && name.Name!="requires_installed_app")return false;
+                    if(name.Name!="action_id" && name.Name!="label" && name.Name!="uri" && name.Name!="requires_installed_app" &&
+                        name.Name!="kind" && name.Name!="fallback_url")return false;
             }
             DateTimeOffset issued;
             if(!TryParseTimestamp((string)card["issued_at"],out issued))return false;
@@ -161,6 +181,13 @@ namespace MegaApp.Sdk.Uwp
             return value!=null && value.Length>=20 && value.Length<=35 &&
                 Regex.IsMatch(value,@"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,7})?(Z|[+-][0-9]{2}:[0-9]{2})\z") &&
                 DateTimeOffset.TryParse(value,CultureInfo.InvariantCulture,DateTimeStyles.None,out result);
+        }
+
+        private static string FirstActionUri(JObject card)
+        {
+            var actions=card["actions"] as JArray;
+            if(actions==null || actions.Count==0)return null;
+            return (string)actions[0]["uri"];
         }
 
         private static string StoreActionUri(JObject card,string type)

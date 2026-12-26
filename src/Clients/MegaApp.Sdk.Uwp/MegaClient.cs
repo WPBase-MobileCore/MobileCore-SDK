@@ -255,11 +255,27 @@ namespace MegaApp.Sdk.Uwp
         public Task<MegaShareEnvelope> ResolveShareAsync(
             string shareRef,
             CancellationToken cancellationToken) =>
-            SendAsync<MegaShareEnvelope>(
+            ResolveShareAsync(shareRef, DynamicCardProtocol.SupportedProtocolVersion, cancellationToken);
+
+        public async Task<MegaShareEnvelope> ResolveShareAsync(
+            string shareRef,
+            int protocolVersion,
+            CancellationToken cancellationToken)
+        {
+            var proto = protocolVersion < 1 ? 1 : protocolVersion;
+            var raw = await SendRawAsync(
                 "GET",
-                "/api/v2/shares/" + Uri.EscapeDataString(shareRef),
+                "/api/v2/shares/" + Uri.EscapeDataString(shareRef) + "?protocol_version=" + proto,
                 null,
                 cancellationToken);
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            var envelope = JsonConvert.DeserializeObject<MegaShareEnvelope>(raw);
+            if (envelope != null)
+            {
+                envelope.RawTemplateJson = DynamicCardProtocol.ExtractRawJsonObjectProperty(raw, "template");
+            }
+            return envelope;
+        }
 
         public Task RevokeContentAsync(MegaContentRef contentRef, CancellationToken cancellationToken) =>
             SendRawAsync("DELETE", "/api/v2/content", JsonConvert.SerializeObject(contentRef), cancellationToken);
@@ -271,11 +287,104 @@ namespace MegaApp.Sdk.Uwp
             string appId,
             string cardTypeId,
             CancellationToken cancellationToken) =>
-            SendAsync<MegaCardType>(
+            GetCardTypeAsync(appId, cardTypeId, DynamicCardProtocol.SupportedProtocolVersion, null, cancellationToken);
+
+        public async Task<MegaCardType> GetCardTypeAsync(
+            string appId,
+            string cardTypeId,
+            int protocolVersion,
+            string templateVersion,
+            CancellationToken cancellationToken)
+        {
+            var proto = protocolVersion < 1 ? 1 : protocolVersion;
+            var path = "/api/v2/cards/" + Uri.EscapeDataString(appId) + "/" + Uri.EscapeDataString(cardTypeId) +
+                "?protocol_version=" + proto;
+            if (!string.IsNullOrWhiteSpace(templateVersion))
+            {
+                path += "&template_version=" + Uri.EscapeDataString(templateVersion.Trim());
+            }
+            var raw = await SendRawAsync("GET", path, null, cancellationToken);
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            var cardType = JsonConvert.DeserializeObject<MegaCardType>(raw);
+            if (cardType != null)
+            {
+                cardType.RawTemplateJson = DynamicCardProtocol.ExtractRawJsonObjectProperty(raw, "template");
+            }
+            return cardType;
+        }
+
+        public Task<MegaCardTypeList> ListCardTypesAsync(
+            string appId,
+            int protocolVersion,
+            CancellationToken cancellationToken)
+        {
+            var proto = protocolVersion < 1 ? 1 : protocolVersion;
+            return SendAsync<MegaCardTypeList>(
                 "GET",
-                "/api/v2/cards/" + Uri.EscapeDataString(appId) + "/" + Uri.EscapeDataString(cardTypeId),
+                "/api/v2/cards/" + Uri.EscapeDataString(appId) + "?protocol_version=" + proto,
                 null,
                 cancellationToken);
+        }
+
+        /// <summary>Registers dynamic content and creates a share in one verified generic call.</summary>
+        public async Task<MegaPublishedCardShare> PublishDynamicCardShareAsync(
+            DynamicCardBuilder builder,
+            string channel,
+            string audience,
+            string message,
+            CancellationToken cancellationToken)
+        {
+            if (builder == null) throw new ArgumentNullException(nameof(builder));
+            var registration = builder.BuildContentRegistration();
+            await RegisterContentAsync(registration, cancellationToken);
+            var share = await CreateShareAsync(new MegaShareCreateRequest
+            {
+                ContentRef = registration.ContentRef,
+                CardTypeId = registration.CardTypeId,
+                Channel = string.IsNullOrWhiteSpace(channel) ? "draft" : channel,
+                Audience = string.IsNullOrWhiteSpace(audience) ? registration.Audience : audience,
+                Message = message,
+                Actions = registration.Actions
+            }, cancellationToken);
+            var envelopeJson = new JObject
+            {
+                ["schema_version"] = "2.0",
+                ["source_app_id"] = registration.ContentRef.AppId,
+                ["share_ref"] = share.ShareRef,
+                ["fallback_title"] = registration.FallbackTitle,
+                ["fallback_url"] = registration.FallbackUrl
+            }.ToString(Formatting.None);
+            return new MegaPublishedCardShare
+            {
+                ContentRef = registration.ContentRef,
+                Share = share,
+                ShareEnvelopeJson = envelopeJson,
+                WireCard = builder.BuildWire()
+            };
+        }
+
+        /// <summary>Registers dynamic content and starts a live activity bound to that content reference.</summary>
+        public async Task<MegaActivityResponse> PublishDynamicCardActivityAsync(
+            DynamicCardBuilder builder,
+            string activityTypeId,
+            string clientActivityId,
+            string deviceId,
+            bool queueIfOffline,
+            CancellationToken cancellationToken)
+        {
+            if (builder == null) throw new ArgumentNullException(nameof(builder));
+            var registration = builder.BuildContentRegistration();
+            await RegisterContentAsync(registration, cancellationToken);
+            return await StartActivityAsync(new MegaActivityStartRequest
+            {
+                ActivityTypeId = activityTypeId,
+                ClientActivityId = string.IsNullOrWhiteSpace(clientActivityId) ? Guid.NewGuid().ToString("N") : clientActivityId,
+                ContentRef = registration.ContentRef,
+                StartedAtUtc = DateTimeOffset.UtcNow,
+                Payload = registration.Payload,
+                DeviceId = string.IsNullOrWhiteSpace(deviceId) ? _options.DeviceId : deviceId
+            }, queueIfOffline, cancellationToken);
+        }
 
 #if WINDOWS_UWP
         public ActivityRealtimeClient CreateActivityRealtimeClient()

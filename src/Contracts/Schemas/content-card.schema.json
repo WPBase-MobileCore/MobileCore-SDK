@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://megaapp.local/contracts/v2/content-card.schema.json",
-  "title": "MobileCore declarative card template and content resolver contracts",
+  "title": "MobileCore declarative card template and content resolver contracts (Protocol v1/v2)",
   "$defs": {
     "binding": {
       "type": "string",
@@ -15,6 +15,14 @@
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
+    "tone": {
+      "type": "string",
+      "enum": ["default", "muted", "accent", "success", "warning", "danger"]
+    },
+    "safeIcon": {
+      "type": "string",
+      "enum": ["open", "link", "play", "music", "book", "map", "route", "share", "copy", "store", "star", "info", "download", "chat", "external", "clock", "person", "location", "tag", "check", "warning"]
+    },
     "textNode": {
       "type": "object",
       "additionalProperties": false,
@@ -24,6 +32,11 @@
         "field": { "$ref": "#/$defs/binding" },
         "text": { "type": "string", "minLength": 1, "maxLength": 500 },
         "style": { "type": "string", "enum": ["title", "subtitle", "body", "caption", "badge"], "default": "body" },
+        "weight": { "type": "string", "enum": ["regular", "medium", "semibold", "bold"] },
+        "tone": { "$ref": "#/$defs/tone" },
+        "align": { "type": "string", "enum": ["start", "center", "end"] },
+        "prefix": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "suffix": { "type": "string", "minLength": 1, "maxLength": 32 },
         "max_lines": { "type": "integer", "minimum": 1, "maximum": 20 }
       },
       "anyOf": [{ "required": ["field"] }, { "required": ["text"] }]
@@ -37,7 +50,11 @@
         "field": { "$ref": "#/$defs/binding" },
         "url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
         "style": { "type": "string", "maxLength": 32 },
-        "aspect": { "type": "string", "enum": ["square", "wide", "tall", "auto"], "default": "auto" }
+        "aspect": { "type": "string", "enum": ["square", "wide", "tall", "auto", "banner"], "default": "auto" },
+        "fit": { "type": "string", "enum": ["cover", "contain"] },
+        "radius": { "type": "string", "enum": ["none", "sm", "md", "lg", "full"] },
+        "alt": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "alt_field": { "$ref": "#/$defs/binding" }
       },
       "anyOf": [{ "required": ["field"] }, { "required": ["url"] }]
     },
@@ -49,7 +66,8 @@
         "type": { "const": "badge" },
         "field": { "$ref": "#/$defs/binding" },
         "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-        "style": { "type": "string", "maxLength": 32 }
+        "style": { "type": "string", "maxLength": 32 },
+        "tone": { "$ref": "#/$defs/tone" }
       },
       "anyOf": [{ "required": ["field"] }, { "required": ["text"] }]
     },
@@ -61,10 +79,33 @@
         "type": { "const": "progress" },
         "field": { "$ref": "#/$defs/binding" },
         "value_field": { "$ref": "#/$defs/binding" },
-        "max": { "type": "integer", "minimum": 1, "maximum": 1000 },
-        "style": { "type": "string", "maxLength": 32 }
+        "min": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "max": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label_field": { "$ref": "#/$defs/binding" },
+        "style": { "type": "string", "maxLength": 32 },
+        "tone": { "$ref": "#/$defs/tone" }
       },
       "anyOf": [{ "required": ["field"] }, { "required": ["value_field"] }]
+    },
+    "dividerNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "divider" },
+        "style": { "type": "string", "maxLength": 32 },
+        "spacing": { "type": "integer", "minimum": 0, "maximum": 24 }
+      }
+    },
+    "spacerNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "spacer" },
+        "size": { "type": "string", "enum": ["xs", "sm", "md", "lg"], "default": "sm" }
+      }
     },
     "actionNode": {
       "type": "object",
@@ -73,8 +114,74 @@
       "properties": {
         "type": { "const": "action" },
         "action_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 48 },
         "label_field": { "$ref": "#/$defs/binding" },
-        "style": { "type": "string", "enum": ["primary", "secondary", "link"], "default": "secondary" }
+        "style": { "type": "string", "enum": ["primary", "secondary", "link"], "default": "secondary" },
+        "icon": { "$ref": "#/$defs/safeIcon" }
+      }
+    },
+    "keyValueNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "key_value" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label_field": { "$ref": "#/$defs/binding" },
+        "field": { "$ref": "#/$defs/binding" },
+        "value": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tone": { "$ref": "#/$defs/tone" },
+        "max_lines": { "type": "integer", "minimum": 1, "maximum": 6 }
+      }
+    },
+    "metricNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "metric" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label_field": { "$ref": "#/$defs/binding" },
+        "field": { "$ref": "#/$defs/binding" },
+        "value": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "tone": { "$ref": "#/$defs/tone" }
+      }
+    },
+    "iconNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "const": "icon" },
+        "name": { "$ref": "#/$defs/safeIcon" },
+        "size": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "tone": { "$ref": "#/$defs/tone" }
+      }
+    },
+    "avatarNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "avatar" },
+        "field": { "$ref": "#/$defs/binding" },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name_field": { "$ref": "#/$defs/binding" },
+        "size": { "type": "string", "enum": ["sm", "md", "lg"] }
+      }
+    },
+    "imageGalleryNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "field"],
+      "properties": {
+        "type": { "const": "image_gallery" },
+        "field": { "$ref": "#/$defs/binding" },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "aspect": { "type": "string", "enum": ["square", "wide", "tall", "auto", "banner"] },
+        "max_items": { "type": "integer", "minimum": 1, "maximum": 4 }
       }
     },
     "node": {
@@ -83,7 +190,14 @@
         { "$ref": "#/$defs/imageNode" },
         { "$ref": "#/$defs/badgeNode" },
         { "$ref": "#/$defs/progressNode" },
+        { "$ref": "#/$defs/dividerNode" },
+        { "$ref": "#/$defs/spacerNode" },
         { "$ref": "#/$defs/actionNode" },
+        { "$ref": "#/$defs/keyValueNode" },
+        { "$ref": "#/$defs/metricNode" },
+        { "$ref": "#/$defs/iconNode" },
+        { "$ref": "#/$defs/avatarNode" },
+        { "$ref": "#/$defs/imageGalleryNode" },
         { "$ref": "#/$defs/stackNode" },
         { "$ref": "#/$defs/gridNode" }
       ]
@@ -96,6 +210,9 @@
         "type": { "const": "stack" },
         "direction": { "type": "string", "enum": ["vertical", "horizontal"], "default": "vertical" },
         "style": { "type": "string", "maxLength": 32 },
+        "spacing": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "align": { "type": "string", "enum": ["start", "center", "end", "stretch"] },
+        "padding": { "type": "string", "enum": ["none", "sm", "md"] },
         "children": {
           "type": "array",
           "minItems": 1,
@@ -111,6 +228,7 @@
       "properties": {
         "type": { "const": "grid" },
         "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "spacing": { "type": "integer", "minimum": 0, "maximum": 24 },
         "children": {
           "type": "array",
           "minItems": 1,
@@ -126,12 +244,25 @@
       "properties": {
         "template_id": { "$ref": "#/$defs/templateId" },
         "version": { "$ref": "#/$defs/templateVersion" },
+        "protocol_version": { "type": "integer", "minimum": 1, "maximum": 2 },
         "nodes": {
           "type": "array",
           "minItems": 1,
           "maxItems": 20,
           "items": { "$ref": "#/$defs/node" }
         }
+      }
+    },
+    "actionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action_id", "kind"],
+      "properties": {
+        "action_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "kind": { "type": "string", "enum": ["open_app", "open_url", "internal_route", "share", "copy"] },
+        "fallback_web": { "type": "boolean", "default": true },
+        "allowed_schemes": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
+        "allowed_domains": { "type": "array", "maxItems": 16, "items": { "type": "string" } }
       }
     },
     "templateEnvelope": {
@@ -148,7 +279,13 @@
         "template_version": { "$ref": "#/$defs/templateVersion" },
         "template_hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "template": { "$ref": "#/$defs/template" },
-        "cache_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 }
+        "cache_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+        "protocol_version": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "status": { "type": "string", "enum": ["draft", "review", "published", "deprecated", "disabled"] },
+        "protocol_uris": { "type": "array", "items": { "type": "string" } },
+        "allowed_domains": { "type": "array", "items": { "type": "string" } },
+        "allowed_actions": { "type": "array", "items": { "$ref": "#/$defs/actionPolicy" } },
+        "description": { "type": ["string", "null"], "maxLength": 500 }
       }
     },
     "cardFallback": {
@@ -171,6 +308,7 @@
         "app_name": { "type": "string" },
         "icon_url": { "type": ["string", "null"] },
         "protocol_uris": { "type": "array", "items": { "type": "string" } },
+        "allowed_domains": { "type": "array", "items": { "type": "string" } },
         "uri": { "type": ["string", "null"], "maxLength": 2048 }
       }
     },

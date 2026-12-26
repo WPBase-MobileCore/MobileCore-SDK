@@ -129,6 +129,8 @@ namespace MegaApp.Sdk.Uwp
         [JsonProperty("label")] public string Label { get; set; }
         [JsonProperty("uri")] public string Uri { get; set; }
         [JsonProperty("requires_installed_app")] public bool RequiresInstalledApp { get; set; }
+        [JsonProperty("kind", NullValueHandling = NullValueHandling.Ignore)] public string Kind { get; set; }
+        [JsonProperty("fallback_url", NullValueHandling = NullValueHandling.Ignore)] public string FallbackUrl { get; set; }
     }
 
     public sealed class MegaCardEnvelope
@@ -185,6 +187,7 @@ namespace MegaApp.Sdk.Uwp
         [JsonProperty("app_name")] public string AppName { get; set; }
         [JsonProperty("icon_url")] public string IconUrl { get; set; }
         [JsonProperty("protocol_uris")] public string[] ProtocolUris { get; set; }
+        [JsonProperty("allowed_domains", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedDomains { get; set; }
         [JsonProperty("uri")] public string Uri { get; set; }
     }
 
@@ -195,6 +198,10 @@ namespace MegaApp.Sdk.Uwp
         [JsonProperty("card")] public MegaCardEnvelope Card { get; set; }
         [JsonProperty("fallback")] public MegaCardFallback Fallback { get; set; }
         [JsonProperty("deep_link")] public MegaShareDeepLink DeepLink { get; set; }
+        [JsonProperty("template", NullValueHandling = NullValueHandling.Ignore)] public JObject Template { get; set; }
+        [JsonProperty("protocol_version", NullValueHandling = NullValueHandling.Ignore)] public int? ProtocolVersion { get; set; }
+        [JsonProperty("cache_ttl_seconds", NullValueHandling = NullValueHandling.Ignore)] public int? CacheTtlSeconds { get; set; }
+        [JsonIgnore] public string RawTemplateJson { get; set; }
     }
 
     public sealed class MegaCardType
@@ -209,6 +216,28 @@ namespace MegaApp.Sdk.Uwp
         [JsonProperty("template_hash")] public string TemplateHash { get; set; }
         [JsonProperty("template")] public JObject Template { get; set; }
         [JsonProperty("cache_ttl_seconds")] public int CacheTtlSeconds { get; set; }
+        [JsonProperty("protocol_version")] public int ProtocolVersion { get; set; } = 1;
+        [JsonProperty("status")] public string Status { get; set; } = "active";
+        [JsonProperty("description", NullValueHandling = NullValueHandling.Ignore)] public string Description { get; set; }
+        [JsonProperty("protocol_uris", NullValueHandling = NullValueHandling.Ignore)] public string[] ProtocolUris { get; set; }
+        [JsonProperty("allowed_domains", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedDomains { get; set; }
+        [JsonProperty("allowed_actions", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedActions { get; set; }
+        [JsonIgnore] public string RawTemplateJson { get; set; }
+    }
+
+    public sealed class MegaCardTypeList
+    {
+        [JsonProperty("app_id")] public string AppId { get; set; }
+        [JsonProperty("app_name")] public string AppName { get; set; }
+        [JsonProperty("items")] public List<MegaCardType> Items { get; set; }
+    }
+
+    public sealed class MegaPublishedCardShare
+    {
+        public MegaContentRef ContentRef { get; set; }
+        public MegaShareRecord Share { get; set; }
+        public string ShareEnvelopeJson { get; set; }
+        public string WireCard { get; set; }
     }
 
     public static class MegaPrivacyUpdate
