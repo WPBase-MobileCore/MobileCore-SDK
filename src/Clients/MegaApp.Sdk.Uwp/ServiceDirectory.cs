@@ -52,7 +52,7 @@ namespace MegaApp.Sdk.Uwp
                 if (p.StartsWith(prefix, StringComparison.Ordinal)) return MobileService.Activity;
             foreach (var prefix in new[] { "/api/v1/apps/", "/api/v1/categories/", "/api/v1/wishes/", "/api/v1/dependencies/",
                 "/api/v1/admin/wishes/", "/api/v1/admin/external-apps/", "/api/v1/me/", "/api/v1/orders/", "/api/v1/packages/",
-                "/api/v1/catalog/", "/api/v1/store/" })
+                "/api/v1/catalog/", "/api/v1/store/", "/api/v1/developer/apps/", "/api/v1/developer/ownership-claims/" })
                 if (p.StartsWith(prefix, StringComparison.Ordinal)) return MobileService.Store;
             return MobileService.Social;
         }

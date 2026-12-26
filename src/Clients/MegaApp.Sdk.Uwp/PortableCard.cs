@@ -24,6 +24,10 @@ namespace MegaApp.Sdk.Uwp
         }
         public static bool TryParse(string text,out PortableCard result)
         {
+            return TryParse(text,null,out result);
+        }
+        public static bool TryParse(string text,MegaCardType expectedRegistration,out PortableCard result)
+        {
             result=null;
             if (text==null || text.Length>8192) return false;
             text=text.Replace("\r\n","\n");
@@ -37,6 +41,7 @@ namespace MegaApp.Sdk.Uwp
                 if(string.IsNullOrWhiteSpace(title)||title.Length>200||string.IsNullOrWhiteSpace(type)||type.Length>96)return false;
                 var web=(string)o["fallback_url"];
                 var schema=(string)o["schema_version"]??"";
+                if(schema!="2.0" && schema!="2.1")return false;
                 if(schema=="2.1" && !TryValidateEnvelope(o,type,title,ref web))return false;
                 Uri url;
                 if(!Uri.TryCreate(web,UriKind.Absolute,out url)||url.Scheme!="https"||!url.IsDefaultPort||url.UserInfo.Length>0)web=null;
@@ -69,6 +74,14 @@ namespace MegaApp.Sdk.Uwp
                 var description=(string)p["description"]??"";
                 result=new PortableCard {Wire=text.Substring(i),Comment=text.Substring(0,i).Trim(),Title=title,Type=type,
                     Payload=p,Description=description.Length>500?description.Substring(0,500):description,Web=web,Link=safe?deep:null};
+                if(schema=="2.1" && expectedRegistration!=null &&
+                    ((string)o["app_id"]!=expectedRegistration.AppId || type!=expectedRegistration.CardTypeId ||
+                    (string)o["template_version"]!=expectedRegistration.TemplateVersion ||
+                    (string)o["template_hash"]!=expectedRegistration.TemplateHash))
+                {
+                    result=null;
+                    return false;
+                }
                 return true;
             } catch(Exception){return false;}
         }

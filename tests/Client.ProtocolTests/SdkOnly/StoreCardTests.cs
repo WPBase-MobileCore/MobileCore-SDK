@@ -47,42 +47,51 @@ public class StoreCardTests
     public void CanonicalStoreAppCardUsesExplicitRegistryMetadata()
     {
         // Synthetic registry metadata: no first-party registration is assumed by this test.
-        var wire = StoreCard.ForAppV21(Registration("store.app", "open-app"), "open-app", "demo-app",
-            "Demo App", "A sample application.", "GitHub", Issued);
+        var wire = StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app",
+            "Demo App", "A sample application.", "Demo Developer", "Tools", "GitHub", Issued);
         var envelope = Envelope(wire);
         Assert.Equal("2.1", (string)envelope["schema_version"]);
-        Assert.Equal("1.2.3", (string)envelope["template_version"]);
+        Assert.Equal("1.0.0", (string)envelope["template_version"]);
         Assert.Equal("0123456789abcdef", (string)envelope["template_hash"]);
         Assert.Equal("2026-12-26T00:00:00.0000000+00:00", (string)envelope["issued_at"]);
         Assert.Null(envelope["fallback"]);
         var action = Assert.IsType<JObject>(envelope["actions"][0]);
-        Assert.Equal("open-app", (string)action["action_id"]);
-        Assert.Equal("Demo App", (string)action["label"]);
+        Assert.Equal("open_app", (string)action["action_id"]);
+        Assert.Equal("在 Store 中打开", (string)action["label"]);
         Assert.Equal("mobilecore://store/app/demo-app", (string)action["uri"]);
         Assert.Null(action["type"]);
         var card = Parse(wire);
         Assert.Equal("mobilecore://store/app/demo-app", card.Link);
         Assert.Equal("https://store.wpbase.org/Apps/demo-app", card.Web);
+        Assert.Equal("demo-app", (string)card.Payload["slug"]);
+        Assert.Equal("Demo App", (string)card.Payload["name"]);
+        Assert.Equal("A sample application.", (string)card.Payload["shortDescription"]);
+        Assert.Equal("Demo Developer", (string)card.Payload["developerName"]);
+        Assert.Equal("Tools", (string)card.Payload["categoryName"]);
     }
 
     [Fact]
     public void CanonicalStoreWishCardRoundTrips()
     {
         var id = Guid.NewGuid();
-        var wire = StoreCard.ForWishV21(Registration("store.wish", "open-wish"), "open-wish", id,
-            "Bring app to Windows", "Please bring this app.", "开发中", "demo-app", Issued);
+        var wire = StoreCard.ForWishV21(Registration("store.wish", "open_wish"), "mobilecore-social", id,
+            "Bring app to Windows", "Please bring this app.", "开发中", "新应用", "工具", "Demo User",
+            new[] { "windows-10-desktop" }, "demo-app", "Demo App", Issued);
         var card = Parse(wire);
         Assert.Equal("store.wish", card.Type);
         Assert.Equal("mobilecore://store/wish/" + id.ToString("D"), card.Link);
         Assert.Equal("https://store.wpbase.org/Wishes/" + id.ToString("D"), card.Web);
-        Assert.Equal("开发中", (string)card.Payload["status"]);
-        Assert.Equal("demo-app", (string)card.Payload["linked_app_slug"]);
+        Assert.Equal("开发中", (string)card.Payload["statusLabel"]);
+        Assert.Equal("demo-app", (string)card.Payload["linkedAppSlug"]);
+        Assert.Equal("Demo App", (string)card.Payload["linkedAppName"]);
+        Assert.Equal(new[] { "windows-10-desktop" }, card.Payload["targetPlatforms"].ToObject<string[]>());
     }
 
     [Fact]
     public void CanonicalCardsRejectMissingMetadataAndNonSchemaFields()
     {
-        var wire = StoreCard.ForAppV21(Registration("store.app", "open-app"), "open-app", "demo-app", "Demo App", issuedAt: Issued);
+        var wire = StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app",
+            "Demo App", "Short", "Developer", "Tools", issuedAt: Issued);
         foreach (var field in new[] { "template_version", "template_hash", "issued_at", "actions", "content_ref" })
         {
             var envelope = Envelope(wire);
@@ -108,7 +117,8 @@ public class StoreCardTests
         Assert.False(PortableCard.TryParse(wrongDeep, out card));
         var badSlug = StoreCard.ForApp("demo-app", "Demo").Replace("mobilecore://store/app/demo-app", "mobilecore://store/app/../secret");
         Assert.False(PortableCard.TryParse(badSlug, out card));
-        var mismatch = Envelope(StoreCard.ForAppV21(Registration("store.app", "open-app"), "open-app", "demo-app", "Demo App", issuedAt: Issued));
+        var mismatch = Envelope(StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app",
+            "Demo App", "Short", "Developer", "Tools", issuedAt: Issued));
         mismatch["content_ref"]["provider_content_id"] = "another-app";
         Assert.False(PortableCard.TryParse(Serialize(mismatch), out card));
         var badSchema = Envelope(StoreCard.ForApp("demo-app", "Demo"));
@@ -127,23 +137,42 @@ public class StoreCardTests
     [Fact]
     public void CanonicalActionsAreAuthoritativeOverPayloadDeepLink()
     {
-        var envelope = Envelope(StoreCard.ForAppV21(Registration("store.app", "open-app"), "open-app", "demo-app", "Demo App", issuedAt: Issued));
+        var envelope = Envelope(StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app",
+            "Demo App", "Short", "Developer", "Tools", issuedAt: Issued));
         envelope["payload"]["deep_link"] = "https://evil.example/app/demo-app";
         var card = Parse(Serialize(envelope));
         Assert.Equal("mobilecore://store/app/demo-app", card.Link);
     }
 
     [Fact]
+    public void CanonicalParserCanPinAuthenticatedRegistryMetadata()
+    {
+        var registration = Registration("store.app", "open_app");
+        var wire = StoreCard.ForAppV21(registration, "mobilecore-store-uwp", "demo-app",
+            "Demo App", "Short", "Developer", "Tools", issuedAt: Issued);
+        PortableCard card;
+        Assert.True(PortableCard.TryParse(wire, registration, out card));
+        Assert.Equal("mobilecore://store/app/demo-app", card.Link);
+        registration.TemplateHash = "fedcba9876543210";
+        Assert.False(PortableCard.TryParse(wire, registration, out card));
+        Assert.Null(card);
+    }
+
+    [Fact]
     public void CanonicalBuildersRequireRegisteredTemplateAndAction()
     {
-        Assert.Throws<ArgumentNullException>(() => StoreCard.ForAppV21(null, "open-app", "demo-app", "Demo App"));
-        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(Registration("store.app", "open-app"), "unregistered", "demo-app", "Demo App"));
-        var missing = Registration("store.app", "open-app");
+        Assert.Throws<ArgumentNullException>(() => StoreCard.ForAppV21(null, "mobilecore-store-uwp", "demo-app", "Demo App", "Short", "Developer", "Tools"));
+        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(Registration("store.app", "open_app"), "mobilecore-store-uwp", "demo-app", "Demo App", "Short", "Developer", "Tools", actionId: "unregistered"));
+        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(Registration("store.app", "open_app"), "another-app", "demo-app", "Demo App", "Short", "Developer", "Tools"));
+        var missing = Registration("store.app", "open_app");
         missing.TemplateHash = null;
-        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(missing, "open-app", "demo-app", "Demo App"));
-        missing = Registration("store.app", "open-app");
+        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(missing, "mobilecore-store-uwp", "demo-app", "Demo App", "Short", "Developer", "Tools"));
+        missing = Registration("store.app", "open_app");
         missing.Template = null;
-        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(missing, "open-app", "demo-app", "Demo App"));
+        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(missing, "mobilecore-store-uwp", "demo-app", "Demo App", "Short", "Developer", "Tools"));
+        missing = Registration("store.app", "open_app");
+        missing.Template["version"] = "9.9.9";
+        Assert.Throws<ArgumentException>(() => StoreCard.ForAppV21(missing, "mobilecore-store-uwp", "demo-app", "Demo App", "Short", "Developer", "Tools"));
     }
 
     [Fact]
@@ -166,6 +195,9 @@ public class StoreCardTests
         var card = Parse(wire);
         Assert.Equal("petrichor.track", card.Type);
         Assert.Equal("petrichor://track/42", card.Link);
+        var unknown = Envelope(wire);
+        unknown["schema_version"] = "3.0";
+        Assert.False(PortableCard.TryParse(Serialize(unknown), out _));
     }
 
     [Fact]
@@ -181,6 +213,8 @@ public class StoreCardTests
         Assert.Equal(MobileService.Store, ServiceDirectory.Route("/api/v1/categories"));
         Assert.Equal(MobileService.Store, ServiceDirectory.Route("/api/v1/apps/demo-app/wishes"));
         Assert.Equal(MobileService.Store, ServiceDirectory.Route("/api/v1/admin/wishes/" + id));
+        Assert.Equal(MobileService.Store, ServiceDirectory.Route("/api/v1/developer/ownership-claims"));
+        Assert.Equal(MobileService.Store, ServiceDirectory.Route("/api/v1/developer/apps/" + id + "/ownership-claims"));
         Assert.Throws<ArgumentException>(() => StoreRoutes.Wish(Guid.Empty));
         Assert.Throws<ArgumentException>(() => StoreRoutes.Dependency(Guid.Empty));
     }
@@ -189,12 +223,12 @@ public class StoreCardTests
     {
         return new MegaCardType
         {
-            AppId = cardType == "store.app" ? "mobilecore-store" : "mobilecore-social",
+            AppId = cardType == "store.app" ? "mobilecore-store-uwp" : "mobilecore-social",
             CardTypeId = cardType,
             ContentTypeId = cardType,
-            TemplateVersion = "1.2.3",
+            TemplateVersion = "1.0.0",
             TemplateHash = "0123456789abcdef",
-            Template = JObject.Parse("{\"template_id\":\"" + cardType + "\",\"version\":\"1.2.3\",\"nodes\":[{\"type\":\"action\",\"action_id\":\"" + actionId + "\"}]}")
+            Template = JObject.Parse("{\"template_id\":\"" + cardType + ".default\",\"version\":\"1.0.0\",\"nodes\":[{\"type\":\"action\",\"action_id\":\"" + actionId + "\"}]}")
         };
     }
 

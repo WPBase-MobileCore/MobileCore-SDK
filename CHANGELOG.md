@@ -8,6 +8,7 @@
 - 补齐 AGENTS、SECURITY、CODEOWNERS、Issue/PR 模板及编辑器和忽略规则。
 - 新增 `StoreCard`、`StoreRoutes`、portable 2.0 商店卡片、基于服务端注册元数据的 canonical 2.1 构建/严格解析，并把许愿池、依赖组件和分类路径路由到 Store 服务。
 - SDK UWP CI 使用发布流程相同的 `self-hosted` / `Windows` / `UWP-2017` runner，保留 VS2017、UAP15063、10240 最低版本及原有依赖断言。
+- Canonical 商店卡片要求显式认证 emitter app ID、注册模板版本/哈希和模板声明的动作；许愿目标平台使用受限 `string[]`。新增 developer ownership-claims 路由到 Store，未知 schema 一律拒绝。
 
 ### Changed
 
