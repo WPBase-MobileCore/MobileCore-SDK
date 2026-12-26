@@ -43,8 +43,10 @@
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\ShareEnvelope.cs" Link="Sdk\ShareEnvelope.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\StoreCard.cs" Link="Sdk\StoreCard.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\PortableCard.cs" Link="Sdk\PortableCard.cs" />
+    <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\DynamicCard.cs" Link="Sdk\DynamicCard.cs" />
     <Compile Include="..\..\..\src\Clients\MegaApp.Sdk.Uwp\CardDraft.cs" Link="Sdk\CardDraft.cs" />
     <Compile Include="StoreCardTests.cs" Link="StoreCardTests.cs" />
+    <Compile Include="DynamicCardSdkTests.cs" Link="DynamicCardSdkTests.cs" />
     <Compile Include="..\OAuthSdkTests.cs" Link="OAuthSdkTests.cs" />
     <Compile Include="..\SyncClientTests.cs" Link="SyncClientTests.cs" />
     <Compile Include="..\DeepLinkValidatorTests.cs" Link="DeepLinkValidatorTests.cs" />
@@ -52,5 +54,8 @@
     <Compile Include="..\ShareEnvelopeTests.cs" Link="ShareEnvelopeTests.cs" />
     <Compile Include="..\UpdateProtocolTests.cs" Link="UpdateProtocolTests.cs" />
     <Compile Include="..\MobileCoreClientTests.cs" Link="MobileCoreClientTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\src\Contracts\TestVectors\dynamic-card-conformance.v2.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
