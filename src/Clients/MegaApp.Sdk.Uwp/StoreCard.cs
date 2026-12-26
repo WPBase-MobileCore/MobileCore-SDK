@@ -12,6 +12,7 @@ namespace MegaApp.Sdk.Uwp
         public const string OpenAppActionId = "open_app";
         public const string OpenWishActionId = "open_wish";
         internal const string SlugPattern = @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z";
+        internal const string SlugBody = @"[a-z0-9]+(?:-[a-z0-9]+)*";
         private static readonly Regex SlugRegex = new Regex(SlugPattern, RegexOptions.CultureInvariant);
         private static readonly string[] TargetPlatforms = { "windows-10-mobile", "windows-10-desktop", "android", "ios", "web", "other" };
 

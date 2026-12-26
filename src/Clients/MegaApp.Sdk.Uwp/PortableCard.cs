@@ -63,7 +63,7 @@ namespace MegaApp.Sdk.Uwp
                         if(!PortableStoreReferenceMatches(o,type,deep,web))return false;
                     }
                     bool deepSafe=type=="store.app"
-                        ? Regex.IsMatch(deep,@"\Amobilecore://store/app/"+StoreCard.SlugPattern+@"\z")
+                        ? Regex.IsMatch(deep,@"\Amobilecore://store/app/"+StoreCard.SlugBody+@"\z")
                         : Regex.IsMatch(deep,@"\Amobilecore://store/wish/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z") &&
                           Guid.Parse(deep.Substring("mobilecore://store/wish/".Length))!=Guid.Empty;
                     bool webSafe=web!=null && StoreWebMatches(type,web);
@@ -170,7 +170,7 @@ namespace MegaApp.Sdk.Uwp
             foreach(var action in actions)
             {
                 var uri=(string)action["uri"]??"";
-                if((type=="store.app" && Regex.IsMatch(uri,@"\Amobilecore://store/app/"+StoreCard.SlugPattern+@"\z")) ||
+                if((type=="store.app" && Regex.IsMatch(uri,@"\Amobilecore://store/app/"+StoreCard.SlugBody+@"\z")) ||
                     (type=="store.wish" && Regex.IsMatch(uri,@"\Amobilecore://store/wish/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z") &&
                     Guid.Parse(uri.Substring("mobilecore://store/wish/".Length))!=Guid.Empty))return uri;
             }
@@ -207,7 +207,7 @@ namespace MegaApp.Sdk.Uwp
                 url.UserInfo.Length>0||url.Query.Length>0||url.Fragment.Length>0||
                 !string.Equals(url.Host,"store.wpbase.org",StringComparison.OrdinalIgnoreCase))return false;
             if(type=="store.app")
-                return Regex.IsMatch(url.AbsolutePath,@"\A/Apps/"+StoreCard.SlugPattern+@"\z");
+                return Regex.IsMatch(url.AbsolutePath,@"\A/Apps/"+StoreCard.SlugBody+@"\z");
             return Regex.IsMatch(url.AbsolutePath,@"\A/Wishes/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z");
         }
     }
