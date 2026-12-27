@@ -686,8 +686,12 @@ namespace MegaApp.Sdk.Uwp
                         !policy.AllowedSchemes.Any(scheme => ActionSchemeMatches(scheme, action.Uri))) continue;
                     if (policy.AllowedDomains != null && policy.AllowedDomains.Length > 0)
                     {
-                        if (!Uri.TryCreate(action.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-                            !DomainMatches(uri.Host, policy.AllowedDomains)) continue;
+                        string domainValue = action.FallbackUrl;
+                        if (string.IsNullOrWhiteSpace(domainValue) && Uri.TryCreate(action.Uri, UriKind.Absolute, out var actionUri) &&
+                            actionUri.Scheme == "https") domainValue = action.Uri;
+                        if (!string.IsNullOrWhiteSpace(domainValue) &&
+                            (!Uri.TryCreate(domainValue, UriKind.Absolute, out var domainUri) || domainUri.Scheme != "https" ||
+                             !DomainMatches(domainUri.Host, policy.AllowedDomains))) continue;
                     }
                     if (policy.FallbackWeb == false && !string.IsNullOrWhiteSpace(action.FallbackUrl)) continue;
                     allowed = true;

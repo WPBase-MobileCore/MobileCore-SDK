@@ -105,7 +105,7 @@
         "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "content_type_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 96 },
         "schema": { "type": "object", "additionalProperties": true },
-      "template": { "$ref": "./content-card.schema.json#/$defs/template" }
+      "template": { "$ref": "content-card.schema.json#/$defs/template" }
       }
     },
     "appRegistration": {
