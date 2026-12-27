@@ -439,11 +439,13 @@ namespace MegaApp.Sdk.Uwp
             {
                 using (var reader = new JsonTextReader(new StringReader(jsonBody))
                 {
-                    DateParseHandling = DateParseHandling.None,
-                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                    DateParseHandling = DateParseHandling.None
                 })
                 {
-                    obj = JObject.Load(reader);
+                    obj = JObject.Load(reader, new JsonLoadSettings
+                    {
+                        DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                    });
                 }
             }
             catch (JsonException)
