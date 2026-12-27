@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MegaApp.Sdk.Uwp;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -233,6 +234,166 @@ public class DynamicCardSdkTests
             Assert.Contains("GET /api/v2/activities/live/11111111-1111-4111-8111-111111111111", requests);
         }
     }
+
+    [Fact]
+    public void CardTypeReadsActionPolicyObjectsAndLegacyStringArrays()
+    {
+        var policies = JsonConvert.DeserializeObject<MegaCardType>("{\"allowed_actions\":[" +
+            "{\"action_id\":\"open_forecast\",\"kind\":\"open_app\",\"fallback_web\":true," +
+            "\"allowed_schemes\":[\"acmeweather://\"],\"allowed_domains\":[\"weather.acme.example\"]}]}");
+        var policy = Assert.Single(policies.ActionPolicies);
+        Assert.Equal("open_forecast", policy.ActionId);
+        Assert.Equal("open_app", policy.Kind);
+        Assert.True(policy.FallbackWeb);
+        Assert.Equal(new[] { "acmeweather://" }, policy.AllowedSchemes);
+        Assert.Equal(new[] { "weather.acme.example" }, policy.AllowedDomains);
+        Assert.Equal(new[] { "open_app" }, policies.AllowedActions);
+
+        var roundTrip = JsonConvert.DeserializeObject<MegaCardType>(JsonConvert.SerializeObject(policies));
+        Assert.Equal("open_forecast", Assert.Single(roundTrip.ActionPolicies).ActionId);
+        Assert.Equal(new[] { "open_app" }, roundTrip.AllowedActions);
+
+        var legacy = JsonConvert.DeserializeObject<MegaCardType>("{\"allowed_actions\":[\"open_app\",\"copy\"]}");
+        Assert.Equal(new[] { "open_app", "copy" }, legacy.AllowedActions);
+        Assert.Equal(new[] { "open_app", "copy" }, legacy.ActionPolicies.Select(item => item.Kind));
+        Assert.Equal("[\"open_app\",\"copy\"]",
+            JObject.Parse(JsonConvert.SerializeObject(legacy))["allowed_actions"].ToString(Formatting.None));
+
+        var projected = new MegaCardType { AllowedActions = new[] { "open_url" } };
+        Assert.Equal("open_url", Assert.Single(projected.ActionPolicies).Kind);
+    }
+
+    [Fact]
+    public void ActionPolicyObjectsConstrainIdKindSchemeDomainAndFallback()
+    {
+        var registration = CreateWeatherRegistration();
+        registration.ProtocolUris = registration.ProtocolUris.Concat(new[] { "otherapp://" }).ToArray();
+        registration.AllowedDomains = registration.AllowedDomains.Concat(new[] { "evil.example" }).ToArray();
+        registration.ActionPolicies = new[]
+        {
+            new MegaCardActionPolicy
+            {
+                ActionId = "open_forecast", Kind = "open_app", FallbackWeb = true,
+                AllowedSchemes = new[] { "acmeweather://" }, AllowedDomains = new[] { "weather.acme.example" }
+            },
+            new MegaCardActionPolicy { ActionId = "copy_link", Kind = "copy", FallbackWeb = false }
+        };
+        var builder = DynamicCardBuilder.ForRegistration(registration, "policy-test");
+        builder.WithAction("open_forecast", "打开", "acmeweather://forecast/wuhan", "open_app", true,
+            "https://weather.acme.example/forecast/wuhan");
+        builder.WithAction("open_forecast", "省略类型", "acmeweather://forecast/wuhan");
+        Assert.Throws<ArgumentException>(() => builder.WithAction("open_forecast", "错误类型", "acmeweather://forecast/wuhan", "copy"));
+        Assert.Throws<ArgumentException>(() => builder.WithAction("open_forecast", "错误协议", "otherapp://forecast/wuhan", "open_app"));
+        Assert.Throws<ArgumentException>(() => builder.WithAction("open_forecast", "错误回退", "acmeweather://forecast/wuhan", "open_app", true,
+            "https://evil.example/forecast"));
+        Assert.Throws<ArgumentException>(() => builder.WithAction("copy_link", "禁止回退", "https://weather.acme.example/forecast/wuhan", "copy", false,
+            "https://weather.acme.example/forecast/wuhan"));
+    }
+
+    [Fact]
+    public void CanonicalEnvelopeRejectsUnknownMissingMalformedAndMisorderedFields()
+    {
+        var registration = CreateWeatherRegistration();
+        var wire = BuildCanonicalWire(registration);
+        Assert.True(DynamicCardProtocol.TryParseCardEnvelope(wire, registration, out _, out var validError), validError);
+
+        Action<JObject>[] invalidCards =
+        {
+            card => card["unexpected"] = true,
+            card => card.Remove("payload"),
+            card => card.Remove("issued_at"),
+            card => card["issued_at"] = "not-a-time",
+            card => card["issued_at"] = DateTimeOffset.UtcNow.AddHours(1).ToString("o"),
+            card => card["expires_at"] = (string)card["issued_at"],
+            card => ((JObject)card["content_ref"])["unexpected"] = true,
+            card => card["content_ref"]["owner_user_id"] = "not-a-guid",
+            card => card["payload"] = "not-an-object",
+            card => card["fallback_title"] = new string('x', 201),
+            card => ((JObject)card["actions"][0])["unexpected"] = true,
+            card => ((JObject)card["actions"][0]).Remove("label"),
+            card => ((JObject)card["actions"][0])["label"] = new string('x', 81),
+            card => ((JObject)card["actions"][0])["requires_installed_app"] = "yes",
+            card => ((JObject)card["actions"][0])["kind"] = "launch_now",
+            card => ((JObject)card["actions"][0])["fallback_url"] = "http://weather.acme.example/fallback"
+        };
+        foreach (var mutate in invalidCards)
+        {
+            var card = CardObject(wire);
+            mutate(card);
+            Assert.False(DynamicCardProtocol.TryParseCardEnvelope(card.ToString(Formatting.None), registration, out _, out var error), error);
+        }
+
+        var duplicate = wire.Replace("\"schema_version\":\"2.1\"", "\"schema_version\":\"2.0\",\"schema_version\":\"2.1\"");
+        Assert.False(DynamicCardProtocol.TryParseCardEnvelope(duplicate, registration, out _, out _));
+    }
+
+    [Fact]
+    public void CanonicalEnvelopeRequiresRegistrationForCustomSchemesButKeepsLegacyCard20Parsing()
+    {
+        var registration = CreateWeatherRegistration();
+        var wire = BuildCanonicalWire(registration);
+        Assert.False(DynamicCardProtocol.TryParseCardEnvelope(wire, null, out _, out var unregisteredError));
+        Assert.Contains("registered policy", unregisteredError);
+
+        var legacy = new JObject
+        {
+            ["schema_version"] = "2.0", ["app_id"] = "acme-weather", ["card_type_id"] = "weather.forecast",
+            ["fallback_title"] = "Legacy card"
+        };
+        Assert.True(DynamicCardProtocol.TryParseCardEnvelope(legacy.ToString(Formatting.None), null, out _, out var legacyError), legacyError);
+    }
+
+    [Fact]
+    public void AppRegistryCardTemplateReferenceResolvesToDeclaredSchemaDefinition()
+    {
+        var registry = LoadSchema("app-registry.schema.json");
+        var reference = (string)registry["$defs"]["cardTypeDefinition"]["properties"]["template"]["$ref"];
+        var parts = reference.Split('#');
+        Assert.Equal("content-card.schema.json", parts[0]);
+        var target = LoadSchema(parts[0]);
+        foreach (var segment in parts[1].TrimStart('/').Split('/'))
+            target = (JObject)target[segment];
+        Assert.Equal("object", (string)target["type"]);
+        Assert.NotNull(target["properties"]["nodes"]);
+
+        var common = LoadSchema("common.schema.json");
+        var action = common["$defs"]["deepLinkAction"];
+        Assert.NotNull(action["properties"]["kind"]);
+        Assert.NotNull(action["properties"]["fallback_url"]);
+    }
+
+    private static JObject LoadSchema(string name)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, name);
+        Assert.True(File.Exists(path), "Missing schema at " + path);
+        return JObject.Parse(File.ReadAllText(path));
+    }
+
+    private static MegaCardType CreateWeatherRegistration()
+    {
+        var scenario = (JObject)LoadFixtures()["zero_client_update_scenario"];
+        var raw = (string)scenario["v2_template_raw"];
+        return new MegaCardType
+        {
+            AppId = (string)scenario["app_id"], CardTypeId = (string)scenario["card_type_id"],
+            ContentTypeId = (string)scenario["content_type_id"], TemplateVersion = "2.0.0",
+            TemplateHash = (string)scenario["v2_template_hash"], Template = JObject.Parse(raw), RawTemplateJson = raw,
+            ProtocolVersion = 2, Status = "active", CacheTtlSeconds = 300,
+            ProtocolUris = scenario["protocol_uris"].Values<string>().ToArray(),
+            AllowedDomains = scenario["allowed_domains"].Values<string>().ToArray()
+        };
+    }
+
+    private static string BuildCanonicalWire(MegaCardType registration) =>
+        DynamicCardBuilder.ForRegistration(registration, "strict-test")
+            .WithPayload(payload => payload.Set("city", "武汉"))
+            .WithFallback("武汉", "https://weather.acme.example/forecast/wuhan")
+            .WithAction("open_forecast", "打开预报", "acmeweather://forecast/wuhan", "open_app", true,
+                "https://weather.acme.example/forecast/wuhan")
+            .BuildWire(DateTimeOffset.UtcNow.AddMinutes(-1));
+
+    private static JObject CardObject(string wire) =>
+        JObject.Parse(wire.Substring(PortableCard.Marker.Length));
 
     private sealed class FakeApiTransport : IMegaApiTransport
     {

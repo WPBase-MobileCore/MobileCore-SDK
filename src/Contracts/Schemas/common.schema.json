@@ -52,7 +52,9 @@
         "action_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
         "label": { "type": "string", "minLength": 1, "maxLength": 80 },
         "uri": { "type": "string", "format": "uri", "pattern": "^(?!.*\\.\\.)(?!.*@)[a-z][a-z0-9+.-]*://", "maxLength": 2048 },
-        "requires_installed_app": { "type": "boolean", "default": true }
+        "requires_installed_app": { "type": "boolean", "default": true },
+        "kind": { "type": "string", "enum": ["open_app", "open_url", "internal_route", "share", "copy"] },
+        "fallback_url": { "type": ["string", "null"], "format": "uri", "pattern": "^https://", "maxLength": 2048 }
       }
     },
     "cursorPage": {
