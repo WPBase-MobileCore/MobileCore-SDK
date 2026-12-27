@@ -57,5 +57,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\src\Contracts\TestVectors\dynamic-card-conformance.v2.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Contracts\Schemas\app-registry.schema.json" Link="app-registry.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Contracts\Schemas\content-card.schema.json" Link="content-card.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Contracts\Schemas\common.schema.json" Link="common.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

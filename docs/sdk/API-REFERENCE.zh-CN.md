@@ -84,6 +84,12 @@
 
 协议契约位于 `src/Contracts/Schemas`。
 
+`MegaCardType.ActionPolicies` 读取注册表的 `allowed_actions` 对象数组
+（`MegaCardActionPolicy`：`action_id/kind/fallback_web/allowed_schemes/allowed_domains`）；
+原有 `AllowedActions` 字符串数组属性保留为 `Kind` 投影，旧字符串数组响应和现有调用仍可读取。
+`DynamicCardProtocol.TryParseCardEnvelope` 对 canonical 2.1 执行完整结构、字段、动作和时间校验；
+未提供注册元数据时只接受 intrinsically safe 的 HTTPS 或固定 `mobilecore://` 路由动作。
+
 ## ActivityUploadQueue
 
 | 成员 | 说明 |

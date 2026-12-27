@@ -204,6 +204,49 @@ namespace MegaApp.Sdk.Uwp
         [JsonIgnore] public string RawTemplateJson { get; set; }
     }
 
+    public sealed class MegaCardActionPolicy
+    {
+        [JsonProperty("action_id")] public string ActionId { get; set; }
+        [JsonProperty("kind")] public string Kind { get; set; }
+        [JsonProperty("fallback_web")] public bool? FallbackWeb { get; set; }
+        [JsonProperty("allowed_schemes", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedSchemes { get; set; }
+        [JsonProperty("allowed_domains", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedDomains { get; set; }
+    }
+
+    public sealed class MegaCardActionPolicyListConverter : JsonConverter
+    {
+        public override bool CanConvert(Type objectType) => objectType == typeof(MegaCardActionPolicy[]);
+
+        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null) return null;
+            var array = JArray.Load(reader);
+            var policies = new List<MegaCardActionPolicy>();
+            foreach (var token in array)
+                policies.Add(token.Type == JTokenType.String
+                    ? new MegaCardActionPolicy { Kind = (string)token }
+                    : token.ToObject<MegaCardActionPolicy>(serializer));
+            return policies.ToArray();
+        }
+
+        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        {
+            var policies = (MegaCardActionPolicy[])value;
+            if (policies == null) { writer.WriteNull(); return; }
+            writer.WriteStartArray();
+            foreach (var policy in policies)
+            {
+                if (policy == null) { writer.WriteNull(); continue; }
+                if (string.IsNullOrEmpty(policy.ActionId) && !policy.FallbackWeb.HasValue &&
+                    policy.AllowedSchemes == null && policy.AllowedDomains == null)
+                    writer.WriteValue(policy.Kind);
+                else
+                    JObject.FromObject(policy, serializer).WriteTo(writer);
+            }
+            writer.WriteEndArray();
+        }
+    }
+
     public sealed class MegaCardType
     {
         [JsonProperty("app_id")] public string AppId { get; set; }
@@ -221,7 +264,15 @@ namespace MegaApp.Sdk.Uwp
         [JsonProperty("description", NullValueHandling = NullValueHandling.Ignore)] public string Description { get; set; }
         [JsonProperty("protocol_uris", NullValueHandling = NullValueHandling.Ignore)] public string[] ProtocolUris { get; set; }
         [JsonProperty("allowed_domains", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedDomains { get; set; }
-        [JsonProperty("allowed_actions", NullValueHandling = NullValueHandling.Ignore)] public string[] AllowedActions { get; set; }
+        // Registry actionPolicy objects; AllowedActions remains a compatible kind projection.
+        [JsonProperty("allowed_actions", NullValueHandling = NullValueHandling.Ignore)]
+        [JsonConverter(typeof(MegaCardActionPolicyListConverter))]
+        public MegaCardActionPolicy[] ActionPolicies { get; set; }
+        [JsonIgnore] public string[] AllowedActions
+        {
+            get { return ActionPolicies == null ? null : ActionPolicies.Select(policy => policy == null ? null : policy.Kind).ToArray(); }
+            set { ActionPolicies = value == null ? null : value.Select(kind => new MegaCardActionPolicy { Kind = kind }).ToArray(); }
+        }
         [JsonIgnore] public string RawTemplateJson { get; set; }
     }
 

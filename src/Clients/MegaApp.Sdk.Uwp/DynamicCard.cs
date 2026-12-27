@@ -437,7 +437,11 @@ namespace MegaApp.Sdk.Uwp
             JObject obj;
             try
             {
-                using (var reader = new JsonTextReader(new StringReader(jsonBody)) { DateParseHandling = DateParseHandling.None })
+                using (var reader = new JsonTextReader(new StringReader(jsonBody))
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                })
                 {
                     obj = JObject.Load(reader);
                 }
@@ -467,6 +471,7 @@ namespace MegaApp.Sdk.Uwp
 
             if (schema == "2.1")
             {
+                if (!TryValidateCanonicalEnvelope(obj, out error)) return false;
                 var tv = SafeText(obj["template_version"], 32);
                 var th = SafeText(obj["template_hash"], 32);
                 if (tv == null || !VersionPattern.IsMatch(tv)) { error = "Invalid template_version."; return false; }
@@ -510,16 +515,210 @@ namespace MegaApp.Sdk.Uwp
                         error = "Action is not declared by registered template: " + action.ActionId;
                         return false;
                     }
-                    if (!TryValidateActionUri(action.Uri, action.Kind, expectedRegistration.ProtocolUris, expectedRegistration.AllowedDomains, out _))
+                    if (!TryValidateRegisteredAction(expectedRegistration, action, out error))
                     {
-                        error = "Action URI rejected by registered policy: " + action.ActionId;
                         return false;
                     }
                 }
             }
+            else if (schema == "2.1")
+            {
+                // Without registry metadata only intrinsically safe actions are accepted.
+                foreach (var action in parsed.Actions ?? new List<MegaCardAction>())
+                    if (!TryValidateActionUri(action.Uri, action.Kind, null, null, out _))
+                    {
+                        error = "Action URI requires a registered policy: " + action.ActionId;
+                        return false;
+                    }
+            }
 
             envelope = parsed;
             return true;
+        }
+
+        private static bool TryValidateCanonicalEnvelope(JObject obj, out string error)
+        {
+            error = null;
+            if (!OnlyAllowedKeys(obj, out error, "schema_version", "app_id", "card_type_id", "template_version",
+                "template_hash", "content_ref", "payload", "fallback_title", "fallback_url", "actions", "issued_at", "expires_at"))
+                return false;
+
+            foreach (var required in new[] { "schema_version", "app_id", "card_type_id", "template_version",
+                "template_hash", "content_ref", "payload", "fallback_title", "actions", "issued_at" })
+                if (obj[required] == null || obj[required].Type == JTokenType.Null)
+                {
+                    error = "Missing required canonical envelope property: " + required;
+                    return false;
+                }
+
+            var reference = obj["content_ref"] as JObject;
+            if (reference == null) { error = "content_ref must be an object."; return false; }
+            if (!OnlyAllowedKeys(reference, out error, "app_id", "content_type_id", "provider_content_id", "owner_user_id"))
+                return false;
+            if (!CanonicalText(reference["app_id"], 64) || !CanonicalText(reference["content_type_id"], 96) ||
+                !CanonicalText(reference["provider_content_id"], 256))
+            {
+                error = "Canonical content_ref is incomplete.";
+                return false;
+            }
+            if (!Regex.IsMatch((string)reference["content_type_id"], @"\A[a-z0-9][a-z0-9._-]{2,95}\z", RegexOptions.CultureInvariant))
+            {
+                error = "Invalid content_ref.content_type_id.";
+                return false;
+            }
+            if (reference["owner_user_id"] != null && reference["owner_user_id"].Type != JTokenType.Null &&
+                (!Guid.TryParseExact(SafeText(reference["owner_user_id"], 36), "D", out var owner) || owner == Guid.Empty))
+            {
+                error = "Invalid content_ref.owner_user_id.";
+                return false;
+            }
+
+            if (!(obj["payload"] is JObject)) { error = "payload must be an object."; return false; }
+            if (!CanonicalText(obj["fallback_title"], 200)) { error = "Invalid fallback_title."; return false; }
+            if (obj["fallback_url"] != null && obj["fallback_url"].Type != JTokenType.Null &&
+                obj["fallback_url"].Type != JTokenType.String)
+            {
+                error = "fallback_url must be a string or null.";
+                return false;
+            }
+
+            var actions = obj["actions"] as JArray;
+            if (actions == null || actions.Count > 8) { error = "actions must be an array with at most 8 items."; return false; }
+            foreach (var token in actions)
+            {
+                var action = token as JObject;
+                if (action == null) { error = "Action must be an object."; return false; }
+                if (!OnlyAllowedKeys(action, out error, "action_id", "label", "uri", "requires_installed_app", "kind", "fallback_url"))
+                    return false;
+                if (!ActionIdPattern.IsMatch(SafeText(action["action_id"], 64) ?? ""))
+                {
+                    error = "Invalid action_id.";
+                    return false;
+                }
+                if (!CanonicalText(action["label"], 80)) { error = "Action label is required and at most 80 characters."; return false; }
+                if (SafeText(action["uri"], 2048) == null || !DeepLinkValidator.TryValidate((string)action["uri"], out _))
+                {
+                    error = "Invalid action URI.";
+                    return false;
+                }
+                if (action["requires_installed_app"] != null && action["requires_installed_app"].Type != JTokenType.Boolean)
+                {
+                    error = "requires_installed_app must be a boolean.";
+                    return false;
+                }
+                if (action["kind"] != null && (action["kind"].Type != JTokenType.String ||
+                    !AllowedActionKinds.Contains((string)action["kind"])))
+                {
+                    error = "Invalid action kind.";
+                    return false;
+                }
+                if (action["fallback_url"] != null && action["fallback_url"].Type != JTokenType.Null &&
+                    (!CanonicalText(action["fallback_url"], 2048) ||
+                     !IsSafeHttpsUrl(SafeText(action["fallback_url"], 2048))))
+                {
+                    error = "Invalid action fallback_url.";
+                    return false;
+                }
+            }
+
+            if (!CanonicalText(obj["issued_at"], 35) ||
+                !TryParseCanonicalTimestamp((string)obj["issued_at"], out var issued))
+            {
+                error = "Invalid issued_at.";
+                return false;
+            }
+            if (issued > DateTimeOffset.UtcNow.AddMinutes(5))
+            {
+                error = "issued_at is too far in the future.";
+                return false;
+            }
+            if (obj["expires_at"] != null && obj["expires_at"].Type != JTokenType.Null)
+            {
+                if (obj["expires_at"].Type != JTokenType.String ||
+                    !TryParseCanonicalTimestamp((string)obj["expires_at"], out var expires))
+                {
+                    error = "Invalid expires_at.";
+                    return false;
+                }
+                if (expires <= issued) { error = "expires_at must be later than issued_at."; return false; }
+            }
+            return true;
+        }
+
+        private static bool CanonicalText(JToken token, int maximumLength) =>
+            token != null && token.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)token) &&
+            ((string)token).Length <= maximumLength;
+
+        private static bool TryParseCanonicalTimestamp(string value, out DateTimeOffset result)
+        {
+            result = default(DateTimeOffset);
+            return value != null && value.Length >= 20 && value.Length <= 35 &&
+                Regex.IsMatch(value, @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,7})?(Z|[+-][0-9]{2}:[0-9]{2})\z", RegexOptions.CultureInvariant) &&
+                DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out result);
+        }
+
+        internal static bool TryValidateRegisteredAction(MegaCardType registration, MegaCardAction action, out string error)
+        {
+            error = null;
+            if (registration == null || action == null) { error = "Action or registration is missing."; return false; }
+            if (!StoreCard.TemplateContainsAction(registration.Template, action.ActionId))
+            {
+                error = "Action is not declared by registered template: " + action.ActionId;
+                return false;
+            }
+            var policies = registration.ActionPolicies;
+            if (policies != null && policies.Length > 0)
+            {
+                var allowed = false;
+                foreach (var policy in policies)
+                {
+                    if (policy == null) continue;
+                    var matchesId = !string.IsNullOrEmpty(policy.ActionId) && policy.ActionId == action.ActionId;
+                    var matchesLegacyKind = string.IsNullOrEmpty(policy.ActionId) && policy.Kind == action.Kind;
+                    if (!matchesId && !matchesLegacyKind) continue;
+                    var effectiveKind = action.Kind ?? (matchesId ? policy.Kind : null);
+                    if (!string.IsNullOrEmpty(policy.Kind) && policy.Kind != effectiveKind) continue;
+                    if (!TryValidateActionUri(action.Uri, effectiveKind, registration.ProtocolUris, registration.AllowedDomains, out _))
+                        continue;
+                    if (policy.AllowedSchemes != null && policy.AllowedSchemes.Length > 0 &&
+                        !policy.AllowedSchemes.Any(scheme => ActionSchemeMatches(scheme, action.Uri))) continue;
+                    if (policy.AllowedDomains != null && policy.AllowedDomains.Length > 0)
+                    {
+                        if (!Uri.TryCreate(action.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+                            !DomainMatches(uri.Host, policy.AllowedDomains)) continue;
+                    }
+                    if (policy.FallbackWeb == false && !string.IsNullOrWhiteSpace(action.FallbackUrl)) continue;
+                    allowed = true;
+                    break;
+                }
+                if (!allowed)
+                {
+                    error = "Action URI rejected by registered policy: " + action.ActionId;
+                    return false;
+                }
+            }
+            else if (!TryValidateActionUri(action.Uri, action.Kind, registration.ProtocolUris, registration.AllowedDomains, out _))
+            {
+                error = "Action URI rejected by registered policy: " + action.ActionId;
+                return false;
+            }
+            if (!string.IsNullOrWhiteSpace(action.FallbackUrl) &&
+                !IsSafeHttpsUrl(action.FallbackUrl, registration.AllowedDomains))
+            {
+                error = "Action fallback URL is not an allowed safe HTTPS URL.";
+                return false;
+            }
+            return true;
+        }
+
+        private static bool ActionSchemeMatches(string configured, string uri)
+        {
+            if (string.IsNullOrWhiteSpace(configured)) return false;
+            var scheme = configured.Trim();
+            if (scheme.EndsWith("://", StringComparison.Ordinal)) scheme = scheme.Substring(0, scheme.Length - 3);
+            else if (scheme.EndsWith(":", StringComparison.Ordinal)) scheme = scheme.TrimEnd(':');
+            return Uri.TryCreate(uri, UriKind.Absolute, out var target) &&
+                string.Equals(target.Scheme, scheme, StringComparison.OrdinalIgnoreCase);
         }
 
         internal static bool OnlyAllowedKeys(JObject obj, out string error, params string[] allowed)
@@ -908,15 +1107,11 @@ namespace MegaApp.Sdk.Uwp
             if (_actions.Count >= 8) throw new InvalidOperationException("A card supports at most 8 actions.");
             if (!StoreCard.TemplateContainsAction(_registration.Template, actionId))
                 throw new ArgumentException("Action '" + actionId + "' is not declared by the registered template.", nameof(actionId));
-            if (_registration.AllowedActions != null && _registration.AllowedActions.Length > 0 && !string.IsNullOrEmpty(kind) &&
-                !_registration.AllowedActions.Contains(kind, StringComparer.Ordinal))
-            {
-                throw new ArgumentException("Action kind '" + kind + "' is not permitted by this card registration.", nameof(kind));
-            }
-            if (!DynamicCardProtocol.TryValidateActionUri(uri, kind, _registration.ProtocolUris, _registration.AllowedDomains, out _))
-                throw new ArgumentException("Action URI failed registered protocol/domain validation.", nameof(uri));
-            if (!string.IsNullOrWhiteSpace(fallbackUrl) && !DynamicCardProtocol.IsSafeHttpsUrl(fallbackUrl, _registration.AllowedDomains))
-                throw new ArgumentException("Action fallback URL is not an allowed safe HTTPS URL.", nameof(fallbackUrl));
+            if (!string.IsNullOrWhiteSpace(label) && label.Trim().Length > 80)
+                throw new ArgumentException("Action label must be at most 80 characters.", nameof(label));
+            var action = new MegaCardAction { ActionId = actionId, Uri = uri, Kind = kind, FallbackUrl = fallbackUrl };
+            if (!DynamicCardProtocol.TryValidateRegisteredAction(_registration, action, out var policyError))
+                throw new ArgumentException(policyError, nameof(uri));
 
             _actions.Add(new MegaCardAction
             {
