@@ -2,7 +2,7 @@
 
 [![SDK CI](https://github.com/WPBase-MobileCore/MobileCore-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/WPBase-MobileCore/MobileCore-SDK/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/WPBase-MobileCore/MobileCore-SDK?include_prereleases)](https://github.com/WPBase-MobileCore/MobileCore-SDK/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Platform: Windows UWP](https://img.shields.io/badge/platform-Windows%2010%20UWP-0078D6.svg)](docs/sdk/COMPATIBILITY.md)
 
 MobileCore SDK 为 Windows 10 UWP 应用提供可选的客户端封装，覆盖 OAuth/PKCE、Account、Activity、Presence、Content/Cards、Share、实时活动、同步、更新与服务发现。新项目使用 `MobileCoreClient`；旧项目继续使用 `MegaClient` 和原有程序集身份。
@@ -55,8 +55,8 @@ dotnet test tests/Client.ProtocolTests/SdkOnly/MobileCore.Sdk.Tests.csproj
 ## 发布、文档与许可
 
 - [发布与下载](https://github.com/WPBase-MobileCore/MobileCore-SDK/releases)：最新 Release 为 `v2.2.0-beta.1` 预发布，包含完整 ZIP、源码 ZIP 及 `.sha256`。
-- **许可边界**：当前 `main` 的源码采用 [MIT](LICENSE)，第三方组件沿用[原有许可证](THIRD-PARTY-NOTICES.md)。**旧 Release 资产适用其发布时随附的许可**；例如 `v2.2.0-beta.1` 早于 MIT 变更，其 ZIP 内 LICENSE 并非 MIT。不要将当前 MIT 套用于旧二进制资产。
-- 本治理分支不修改 LICENSE、不创建 Release、不覆盖旧标签或资产。签名、SBOM、provenance 和自动发布仍是维护者事项。
+- **许可边界**：当前 `main` 中项目版权持有人有权重新授权的原创源码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，属于源码可见许可证；此前已按 MIT 等许可发布的版本仍适用当时的授权，第三方组件沿用[原有许可证](THIRD-PARTY-NOTICES.md)。**旧 Release 资产适用其发布时随附的许可**；例如 `v2.2.0-beta.1` 早于 MIT 变更，其 ZIP 内 LICENSE 并非 MIT。不要将当前 MIT 套用于旧二进制资产。
+- 历史治理变更不创建 Release、不覆盖旧标签或资产；本次仅更新当前分支的许可证。签名、SBOM、provenance 和自动发布仍是维护者事项。
 - [接入指南](docs/sdk/README.zh-CN.md) · [API 参考](docs/sdk/API-REFERENCE.zh-CN.md) · [协议契约](src/Contracts/Schemas/README.md)
 - [账户与 OAuth](docs/sdk/OAUTH.md) · [同步和冲突](docs/sdk/SYNC.md) · [更新和商店链接](docs/sdk/UPDATES.md)
 - [旧项目迁移](docs/sdk/MIGRATION-MOBILECORE.md) · [版本记录](CHANGELOG.md)
